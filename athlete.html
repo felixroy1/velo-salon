@@ -244,6 +244,26 @@ form { display: grid; gap: 14px; }
     } finally { b.disabled = false; render(); }
   }
   ['hr', 'pm', 'csc'].forEach((k) => $('b-' + k).addEventListener('click', () => toggleSensor(k)));
+  // ---------- ERG : montée progressive vers la cible (départ, reprise, après un arrêt de pédalage)
+  const soft = { on: true, level: null, lowSince: 0, last: 0 };
+  let wasRunning = false;
+  const softReset = () => { soft.on = true; soft.level = null; soft.lowSince = 0; soft.last = 0; };
+  function softTarget(goal, pw, cad) {
+    const now = Date.now(); const dt = soft.last ? Math.min((now - soft.last) / 1000, 1) : 0; soft.last = now;
+    const floor = Math.min(goal, Math.round(me.ftp * 0.3));
+    const stopped = (cad != null && cad < 30) || (pw != null && pw < 20);
+    const low = stopped || (pw != null && pw < goal * 0.5);
+    if (!soft.on) { // cible atteinte : on suit la séance ; si l'athlète décroche longtemps, on relance une montée douce
+      if (low) { soft.lowSince = soft.lowSince || now; if (now - soft.lowSince > 3000) { soft.on = true; soft.level = Math.max(floor, pw || 0); } }
+      else soft.lowSince = 0;
+      if (!soft.on) return goal;
+    }
+    if (soft.level == null) soft.level = Math.max(floor, Math.min(goal, pw || 0));
+    soft.level = Math.min(soft.level, goal);
+    if (!stopped) soft.level = Math.min(goal, soft.level + Math.max(8, goal * 0.05) * dt); // ≈ 20 s pour atteindre la cible
+    if (soft.level >= goal - 1) { soft.on = false; soft.lowSince = 0; return goal; }
+    return Math.round(soft.level);
+  }
   const pmFresh = () => sensors.pm && sensors.pm.connected && sensors.pm._lastAt && Date.now() - sensors.pm._lastAt < 5000;
   function renderSensors() {
     const set = (k, txt) => { const on = !!txt; $('v-' + k).textContent = txt || (sensors[k] && sensors[k].connected ? 'Connecté, en attente…' : k === 'hr' ? 'Non connectée' : 'Non connecté'); $('v-' + k).classList.toggle('on', on); if (!$('b-' + k).disabled) $('b-' + k).textContent = sensors[k] && sensors[k].connected ? 'Déconnecter' : 'Connecter'; };
@@ -420,7 +440,7 @@ form { display: grid; gap: 14px; }
   $('tRecon').addEventListener('click', async () => {
     if (!trainer) { goConnect(); return; }
     $('tRecon').disabled = true; $('tRecon').textContent = 'Reconnexion…';
-    try { await trainer.reconnect(mode); manualOff = false; lastTarget = null; noControl = mode === 'erg' && !trainer.canErg; syncControl(); }
+    try { await trainer.reconnect(mode); manualOff = false; lastTarget = null; softReset(); noControl = mode === 'erg' && !trainer.canErg; syncControl(); }
     catch (e) { goConnect(); handleConnectError(e); }
     finally { $('tRecon').disabled = false; $('tRecon').textContent = 'Reconnecter le home trainer'; render(); }
   });
@@ -436,7 +456,9 @@ form { display: grid; gap: 14px; }
   $('iPlus').addEventListener('click', () => { intensity = Math.min(1.5, Math.round((intensity + 0.05) * 100) / 100); saveMe(); syncIntensity(); });
   function syncControl() {
     $('cErg').setAttribute('aria-pressed', String(ergOn)); $('cFree').setAttribute('aria-pressed', String(!ergOn));
-    $('cHint').textContent = ergOn ? 'La page règle la puissance pour toi.' : 'Tu gères l’effort avec tes vitesses pour atteindre la cible.';
+    $('cHint').textContent = ergOn
+      ? 'La page règle la puissance pour toi, avec une montée progressive au départ et après un arrêt.'
+      : 'Tu gères l’effort avec tes vitesses pour atteindre la cible. Zwift Cog (une seule vitesse) : utilise les boutons Pente comme des vitesses.';
     $('slopeBox').hidden = ergOn; $('sVal').textContent = `${slope} %`;
     const canE = !trainer || trainer.ergSupported !== false, canS = !trainer || trainer.slopeSupported !== false;
     if (!noControl && !canE && ergOn) { ergOn = false; return syncControl(); } // ERG non proposé par ce home trainer
@@ -449,7 +471,7 @@ form { display: grid; gap: 14px; }
     } else $('cErg').parentElement.hidden = false;
     lastTarget = null; lastSlope = null;
   }
-  $('cErg').addEventListener('click', () => { ergOn = true; saveMe(); syncControl(); });
+  $('cErg').addEventListener('click', () => { ergOn = true; softReset(); saveMe(); syncControl(); });
   $('cFree').addEventListener('click', () => { ergOn = false; saveMe(); syncControl(); });
   $('sMinus').addEventListener('click', () => { slope = Math.max(-5, slope - 1); saveMe(); syncControl(); });
   $('sPlus').addEventListener('click', () => { slope = Math.min(15, slope + 1); saveMe(); syncControl(); });
@@ -504,6 +526,10 @@ form { display: grid; gap: 14px; }
       if (sess.state === 'running' && cd <= 0 && !done && pNow != null) target = Math.round(pNow * me.ftp * intensity);
       else if (sess.state === 'paused' || done) target = Math.round(me.ftp * 0.4);
     }
+    const running = !!(sess && sess.state === 'running' && cd <= 0 && !done);
+    if (running && !wasRunning) softReset(); // GO ou reprise après pause : on repart en douceur
+    wasRunning = running;
+    const sendW = mode === 'erg' && ergOn && !noControl && running && target != null ? softTarget(target, pw, cad) : target;
 
     if (mode === 'read') {
       $('rPower').innerHTML = pw == null ? '–' : `${pw}<small>W</small>`;
@@ -526,6 +552,7 @@ form { display: grid; gap: 14px; }
         if (pNow != null) bits.push(`<span>${r100(pNow)} % FTP</span>`);
         if (s.cad) bits.push(`<span>Cadence ${s.cad} rpm</span>`);
         if (stateTxt) bits.push(`<span class="chip">${escapeHtml(stateTxt)}</span>`);
+        if (running && sendW != null && target != null && sendW < target) bits.push(`<span class="chip">Montée progressive : ${sendW} → ${target} W</span>`);
         $('eSub').innerHTML = bits.join(''); $('eBar').style.width = `${(into / s.dur) * 100}%`;
       }
       $('ePower').innerHTML = pw == null ? '–' : `${pw}<small>W</small>`;
@@ -544,10 +571,10 @@ form { display: grid; gap: 14px; }
       // consigne ERG envoyée au home trainer
       if (!ergOn && trainer && trainer.canErg && trainer.connected) {
         if (slope !== lastSlope) { trainer.setSlope(slope); lastSlope = slope; }
-      } else if (target != null && trainer && trainer.canErg && trainer.connected) {
+      } else if (sendW != null && trainer && trainer.canErg && trainer.connected) {
         const nowMs = Date.now();
-        if (target !== lastTarget && (nowMs - lastSentAt >= 1000 || lastTarget == null || Math.abs(target - lastTarget) >= 10)) {
-          trainer.setTarget(target); lastTarget = target; lastSentAt = nowMs;
+        if (sendW !== lastTarget && (nowMs - lastSentAt >= 1000 || lastTarget == null || Math.abs(sendW - lastTarget) >= 10)) {
+          trainer.setTarget(sendW); lastTarget = sendW; lastSentAt = nowMs;
         }
       }
     }
