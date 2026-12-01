@@ -46,6 +46,7 @@
     const r = this.db.ref(p); const h = (s) => cb(s.val());
     r.on('value', h, () => cb(null)); return () => r.off('value', h);
   };
+  FirebaseNet.prototype.transaction = function (p, fn) { return this.db.ref(p).transaction(fn); };
   FirebaseNet.prototype.removeOnDisconnect = function (p) { return this.db.ref(p).onDisconnect().remove(); };
   FirebaseNet.prototype.onConnected = function (cb) { this.db.ref('.info/connected').on('value', (s) => cb(!!s.val())); };
 
@@ -86,6 +87,7 @@
   MockNet.prototype.update = async function (p, v) { for (const k of Object.keys(v)) await this.set(`${p}/${k}`, v[k]); };
   MockNet.prototype.remove = function (p) { return this.set(p, null); };
   MockNet.prototype.on = function (p, cb) { const s = { p, cb }; this.subs.push(s); cb(this._read(p)); return () => { this.subs = this.subs.filter((x) => x !== s); }; };
+  MockNet.prototype.transaction = async function (p, fn) { const v = fn(this._read(p)); await this.set(p, v); return v; };
   MockNet.prototype.removeOnDisconnect = function (p) { this._leave.push(p); };
   MockNet.prototype.onConnected = function (cb) { cb(true); };
 
@@ -94,5 +96,8 @@
   net.roomKey = roomKey; net.newCode = newCode; net.newPin = newPin;
   net.newHostCode = newHostCode; net.normHostCode = normHostCode; net.hostLinkId = hostLinkId;
   net.room = (key) => `rooms/${key}`;
+  // Classement : clé = prénom normalisé (même prénom écrit pareil = même athlète)
+  net.nameKey = (name) => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.#$\[\]\/]/g, '_').slice(0, 40) || 'anonyme';
+  net.monthKey = (d) => { d = d || new Date(); return `m${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`; };
   root.Net = net;
 })(window);

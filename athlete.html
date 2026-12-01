@@ -125,7 +125,7 @@ form { display: grid; gap: 14px; }
         <label class="field"><span>Code de la salle</span><input type="text" id="fCode" maxlength="8" required style="text-transform:uppercase; letter-spacing:.1em"></label>
         <label class="field"><span>PIN</span><input type="tel" id="fPin" inputmode="numeric" maxlength="8" required style="letter-spacing:.2em"></label>
       </div>
-      <label class="field"><span>Ton prénom</span><input type="text" id="fName" maxlength="30" required placeholder="Ex. Julie"></label>
+      <label class="field"><span>Ton prénom et l'initiale de ton nom</span><input type="text" id="fName" maxlength="30" required placeholder="Ex. Julie T."><span class="hint">Écris-le toujours de la même façon : il sert au classement des heures d'entraînement sur l'accueil.</span></label>
       <p class="err" id="joinErr" hidden></p>
       <button class="primary" type="submit" id="joinBtn">Entrer dans la salle</button>
     </form>
@@ -514,7 +514,7 @@ form { display: grid; gap: 14px; }
   $('changeMode').addEventListener('click', goMode);
   $('leave').addEventListener('click', () => {
     if (trainer) trainer.disconnect(lowW());
-    disconnectSensors();
+    disconnectSensors(); flushTraining();
     if (room) Net.remove(riderPath());
     room = null; trainer = null; if (unsubSess) unsubSess(); updateWho(); show('sJoin');
   });
@@ -659,13 +659,35 @@ form { display: grid; gap: 14px; }
         }
       }
     }
-    return { st: pw != null ? 'ok' : hr != null && st !== 'ok' ? 'hr' : st, pw, cad, target, hr };
+    return { st: pw != null ? 'ok' : hr != null && st !== 'ok' ? 'hr' : st, pw, cad, target, hr, running };
+  }
+
+  // ---------- Classement : temps passé à pédaler pendant une séance lancée par l'hôte
+  let trainAcc = 0, lastTrainTick = 0, countedStart = null, lastFlush = Date.now();
+  function trackTraining(r) {
+    const now = Date.now(); const dt = lastTrainTick ? Math.min((now - lastTrainTick) / 1000, 2) : 0; lastTrainTick = now;
+    if (r.running && ((r.pw != null && r.pw > 20) || (r.cad != null && r.cad > 20))) trainAcc += dt;
+    if (now - lastFlush >= 60000) flushTraining();
+  }
+  function flushTraining() {
+    lastFlush = Date.now();
+    const add = Math.floor(trainAcc); if (add < 1 || !me.name) return;
+    trainAcc -= add;
+    const newSession = sess && sess.startAt && sess.startAt !== countedStart; if (newSession) countedStart = sess.startAt;
+    const key = Net.nameKey(me.name);
+    for (const period of ['total', Net.monthKey()]) {
+      Net.transaction(`leaderboard/${period}/${key}`, (cur) => ({
+        name: me.name.trim().slice(0, 40), seconds: ((cur && cur.seconds) || 0) + add,
+        sessions: ((cur && cur.sessions) || 0) + (newSession ? 1 : 0), t: Date.now(),
+      })).catch(() => {});
+    }
   }
 
   // ---------- Envoi à l'hôte (1 fois par seconde)
   setInterval(() => {
     if (!room || $('sRide').hidden) return;
     const r = render() || {};
+    trackTraining(r);
     Net.set(riderPath(), {
       name: me.name, mode, ftp: mode === 'erg' ? effFtp() : null, erg: mode === 'erg' ? ergOn && !noControl : null,
       power: r.pw ?? null, cad: r.cad ?? null, target: r.target ?? null, hr: r.hr ?? null,
@@ -675,7 +697,7 @@ form { display: grid; gap: 14px; }
   setInterval(render, 200);
   addEventListener('pagehide', () => {
     if (trainer) trainer.disconnect(lowW());
-    disconnectSensors();
+    disconnectSensors(); flushTraining();
     if (room) Net.remove(riderPath());
   });
 

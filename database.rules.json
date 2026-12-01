@@ -38,6 +38,15 @@
         ".read": "auth != null",
         ".write": "auth != null && !data.exists()"
       }
+    },
+    "leaderboard": {
+      ".read": "auth != null",
+      "$period": {
+        "$key": {
+          ".write": "auth != null && newData.exists()",
+          ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('seconds').isNumber() && newData.child('seconds').val() >= (data.exists() ? data.child('seconds').val() : 0) && newData.child('seconds').val() <= (data.exists() ? data.child('seconds').val() : 0) + 180"
+        }
+      }
     }
   }
 }
