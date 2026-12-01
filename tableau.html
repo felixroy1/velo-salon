@@ -110,6 +110,7 @@
       else if (r.status === 'nodata') { st = 'Connecté, pas de données'; cls = 'warn'; }
       else if (r.status === 'lost') { st = 'Home trainer déconnecté'; cls = 'bad'; }
       else if (r.status === 'off') { st = 'Déconnecté par l’athlète'; cls = 'warn'; }
+      else if (r.mode === 'read') { st = 'Suit la séance dans son appli'; cls = ''; }
       else { st = 'Home trainer non connecté'; cls = 'warn'; }
       let sc = 'var(--line)', extra = '';
       if (ok && r.mode === 'erg' && r.target) {

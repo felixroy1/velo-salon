@@ -27,6 +27,9 @@ form { display: grid; gap: 14px; }
 .mode[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 .mode strong { font: 700 26px var(--display); }
 .mode span { color: var(--muted); line-height: 1.4; }
+.mode.wip { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+.mode.wip[aria-pressed="true"] { border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 22%, transparent); }
+.mode .badge { justify-self: start; font: 700 12px var(--body); letter-spacing: .08em; text-transform: uppercase; color: #fff; background: var(--bad); padding: 4px 9px; border-radius: 6px; }
 .ftpbox { display: grid; gap: 8px; }
 
 .status { display: flex; align-items: center; gap: 10px; font-weight: 600; }
@@ -91,9 +94,10 @@ form { display: grid; gap: 14px; }
   <section class="screen" id="sMode" hidden>
     <h1>Comment roules-tu aujourd'hui ?</h1>
     <div class="modes">
-      <button class="mode" id="mRead" aria-pressed="false" type="button">
+      <button class="mode wip" id="mRead" aria-pressed="false" type="button">
+        <span class="badge">En construction</span>
         <strong>J'utilise déjà une appli</strong>
-        <span>Zwift, MyWhoosh, Rouvy, TrainingPeaks Virtual… Ton appli garde le contrôle du home trainer. On lit seulement tes watts pour les montrer à l'hôte.</span>
+        <span>Zwift, MyWhoosh, Rouvy, TrainingPeaks Virtual… Tu suis le décompte et la séance ici, et tu la fais dans ton appli. L'envoi de tes watts à l'hôte est en construction : la plupart des home trainers n'acceptent qu'une seule connexion à la fois.</span>
       </button>
       <button class="mode" id="mErg" aria-pressed="false" type="button">
         <strong>Je n'ai pas d'appli</strong>
@@ -284,6 +288,10 @@ form { display: grid; gap: 14px; }
     }
     saveMe(); updateWho();
     const needNew = !trainer || !trainer.connected || (mode === 'erg' && !trainer.canErg && !noControl) || (mode === 'read' && trainer.canErg && !(trainer instanceof SimTrainer));
+    if (mode === 'read') { // suivi de la séance ; la connexion au home trainer reste possible à l'essai depuis l'écran de séance
+      if (trainer && trainer.canErg && !(trainer instanceof SimTrainer)) { trainer.disconnect(lowW()); trainer = null; }
+      skipped = !trainer; goRide(); return;
+    }
     if (needNew) { if (trainer) trainer.disconnect(lowW()); trainer = null; goConnect(); } else goRide();
   });
 
@@ -421,12 +429,13 @@ form { display: grid; gap: 14px; }
     const dot = $('dot'); dot.className = 'dot ' + ({ ok: 'ok', lost: 'bad', nodata: 'warn', waiting: '', off: '' }[st]);
     $('statusTxt').textContent = {
       ok: `Connecté à ${trainer && trainer.name} · ${mode === 'erg' ? 'la page règle ta résistance' : 'tes watts sont envoyés à l’hôte'}`,
-      lost: 'Home trainer déconnecté', nodata: 'Connecté, en attente de données… (pédale un coup)', waiting: 'Home trainer non connecté',
+      lost: 'Home trainer déconnecté', nodata: 'Connecté, en attente de données… (pédale un coup)', waiting: mode === 'read' ? 'Tu suis la séance ici · fais-la dans ton appli au « GO »' : 'Home trainer non connecté',
       off: 'Home trainer déconnecté (tu peux le reconnecter quand tu veux)',
     }[st];
     $('tDisc').hidden = !(st === 'ok' || st === 'nodata');
     $('tRecon').hidden = !$('tDisc').hidden;
-    if (!$('tRecon').disabled) $('tRecon').textContent = trainer ? 'Reconnecter le home trainer' : 'Connecter un home trainer';
+    if (!$('tRecon').disabled) $('tRecon').textContent = trainer ? 'Reconnecter le home trainer' : mode === 'read' ? 'Essayer de connecter mon home trainer (en construction)' : 'Connecter un home trainer';
+    $('tRecon').classList.toggle('primary', !(mode === 'read' && !trainer));
     const pw = st === 'ok' ? trainer.power : null, cad = st === 'ok' ? trainer.cad : null;
 
     // séance
