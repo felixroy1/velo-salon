@@ -6,13 +6,14 @@
 <title>Vélo Salon · Hôte</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="icon" href="logo-marine.png">
 <style>
 .app { display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 14px; min-height: 100%; max-width: 1600px; margin: 0 auto; }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
-.ident { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }
-.wname { font-size: clamp(24px, 3vw, 34px); line-height: 1; }
+.ident { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }
+.wname { font-family: var(--display); font-size: clamp(26px, 3vw, 36px); line-height: 1; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .roombar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .roombar .code { font: 700 20px var(--display); letter-spacing: .1em; }
@@ -57,7 +58,7 @@
 <div class="app">
   <header class="top">
     <div class="ident">
-      <a class="brand" href="./" style="text-decoration:none">Vélo Salon</a>
+      <a class="brand" href="./"><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
       <h1 class="wname" id="wname">Séance</h1>
       <div class="chips" id="chips"></div>
     </div>

@@ -6,8 +6,9 @@
 <title>Vélo Salon · Athlète</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
@@ -65,7 +66,7 @@ form { display: grid; gap: 14px; }
 <body>
 <div class="app">
   <header class="top">
-    <a class="brand" href="./" style="text-decoration:none">Vélo Salon</a>
+    <a class="brand" href="./"><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
     <div class="who" id="who" hidden>
       <span class="chip" id="whoRoom"></span><span class="chip" id="whoName"></span><span class="chip" id="whoMode"></span>
     </div>
@@ -115,7 +116,6 @@ form { display: grid; gap: 14px; }
       <button class="primary" id="connectBtn">Connecter mon home trainer</button>
       <div id="connectMsg" hidden></div>
       <div class="actions">
-        <button class="link" id="allBtn">Mon home trainer n'apparaît pas dans la liste</button>
         <button class="link" id="simBtn">Tester sans vélo (simulateur)</button>
         <button class="link" id="skipBtn">Continuer sans connexion</button>
         <button class="link" id="backMode">Changer de mode</button>
@@ -290,7 +290,7 @@ form { display: grid; gap: 14px; }
   function goConnect() {
     show('sConnect'); $('connectMsg').hidden = true;
     $('connectLead').innerHTML = mode === 'read'
-      ? 'Lance d’abord ton appli (Zwift…) et connecte-y ton home trainer comme d’habitude. Ensuite, clique ci-dessous : on se connecte en <strong>lecture seule</strong>, sans rien changer à ton appli.'
+      ? 'Lance d’abord ton appli (Zwift…) et connecte-y ton home trainer comme d’habitude. Ensuite, clique ci-dessous et choisis ton home trainer dans la liste : on se connecte en <strong>lecture seule</strong>, sans rien changer à ton appli.'
       : 'Allume ton home trainer et pédale un coup pour le réveiller. Ferme les autres applis qui pourraient y être connectées (Zwift, appli du fabricant…).';
     if (!Trainer.supported()) {
       msg('error', isIOS
@@ -333,13 +333,13 @@ form { display: grid; gap: 14px; }
     } else {
       msg('error', `<strong>Connexion impossible.</strong> Vérifie que le home trainer est allumé et qu’aucune autre appli n’y est connectée, puis réessaie. <span class="hint">(${escapeHtml(e.message)})</span>`, '<button id="retry">Réessayer</button>');
     }
-    const r = $('retry'); if (r) r.onclick = () => connect(false);
+    const r = $('retry'); if (r) r.onclick = () => connect(false, true);
     const te = $('toErg'); if (te) te.onclick = () => { mode = 'erg'; goMode(); };
     const tr = $('toRead'); if (tr) tr.onclick = () => { mode = 'read'; saveMe(); updateWho(); goConnect(); };
   }
-  $('connectBtn').addEventListener('click', () => connect(false));
+  // tous les appareils Bluetooth à proximité : certains home trainers n'annoncent pas leur type et seraient sinon absents de la liste
+  $('connectBtn').addEventListener('click', () => connect(false, true));
   $('simBtn').addEventListener('click', () => connect(true));
-  $('allBtn').addEventListener('click', () => connect(false, true));
   $('skipBtn').addEventListener('click', () => { skipped = true; goRide(); });
   $('backMode').addEventListener('click', goMode);
 

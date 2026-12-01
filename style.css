@@ -1,30 +1,31 @@
-/* Vélo Salon : jetons et composants partagés (hôte, tableau, athlète).
+/* Vélo Salon : jetons et composants partagés (hôte, tableau, athlète), aux couleurs de Triathlon UdeM.
+   Interface : marine et bleu royal du club. Graphiques de séance : couleurs de zones (Z1 à Z6) inchangées.
    Mise en page : écran de « salle de vélo », lisible de loin, pensé pour le partage d'écran 16:9 et le téléphone. */
 :root {
-  --bg: #f1f3f7; --surface: #ffffff; --surface-2: #e8ecf2; --line: #d6dce5;
-  --fg: #131a24; --muted: #5a6677; --accent: #5b4fd9; --accent-fg: #ffffff;
+  --bg: #f8fafc; --surface: #ffffff; --surface-2: #eef2f8; --line: #dfe4ec;
+  --fg: #1d1d22; --muted: #5b6474; --heading: #1a3b74; --accent: #1a3b74; --accent-fg: #ffffff; --brand2: #3065ba;
   --z1: #97a1ae; --z2: #2c78d4; --z3: #1f9d5a; --z4: #d9a50c; --z5: #e06d14; --z6: #d2363e;
   --ok: #1f9d5a; --warn: #c98f00; --bad: #d2363e;
-  --overlay: rgba(241, 243, 247, 0.93);
+  --overlay: rgba(248, 250, 252, 0.94);
   --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
-  --body: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --body: "Figtree", "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #10151d; --surface: #171e29; --surface-2: #1f2835; --line: #2b3646;
-    --fg: #eaeef4; --muted: #8d99aa; --accent: #9d92ff; --accent-fg: #10151d;
+    --bg: #0c1628; --surface: #13203a; --surface-2: #1a2a4a; --line: #263a5f;
+    --fg: #eef2f8; --muted: #9aa8c0; --heading: #dbe6f7; --accent: #4f86d9; --accent-fg: #0c1628; --brand2: #6b9be3;
     --z1: #7c8796; --z2: #3d8ff0; --z3: #2fc274; --z4: #f3c434; --z5: #f58b32; --z6: #ef4f57;
     --ok: #2fc274; --warn: #f3c434; --bad: #ef4f57;
-    --overlay: rgba(16, 21, 29, 0.93); color-scheme: dark;
+    --overlay: rgba(12, 22, 40, 0.94); color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #10151d; --surface: #171e29; --surface-2: #1f2835; --line: #2b3646;
-  --fg: #eaeef4; --muted: #8d99aa; --accent: #9d92ff; --accent-fg: #10151d;
+  --bg: #0c1628; --surface: #13203a; --surface-2: #1a2a4a; --line: #263a5f;
+  --fg: #eef2f8; --muted: #9aa8c0; --heading: #dbe6f7; --accent: #4f86d9; --accent-fg: #0c1628; --brand2: #6b9be3;
   --z1: #7c8796; --z2: #3d8ff0; --z3: #2fc274; --z4: #f3c434; --z5: #f58b32; --z6: #ef4f57;
   --ok: #2fc274; --warn: #f3c434; --bad: #ef4f57;
-  --overlay: rgba(16, 21, 29, 0.93); color-scheme: dark;
+  --overlay: rgba(12, 22, 40, 0.94); color-scheme: dark;
 }
 html, body { height: 100%; }
 body {
@@ -37,11 +38,17 @@ body {
 [hidden] { display: none !important; }
 a { color: var(--accent); }
 
-.brand { font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--heading); }
+.brand img { height: 44px; width: auto; display: block; }
+.brand .bt { display: grid; line-height: 1.1; }
+.brand b { font: 800 18px var(--body); letter-spacing: .01em; }
+.brand small { font: 600 12px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.logo-dark { display: none !important; }
+@media (prefers-color-scheme: dark) { .logo-light { display: none !important; } .logo-dark { display: block !important; } }
 .label { font-family: var(--display); font-weight: 600; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .big { font-family: var(--display); font-weight: 700; line-height: .85; letter-spacing: -0.01em; }
 .hint { color: var(--muted); font-size: 14px; }
-h1, h2 { font-family: var(--display); font-weight: 700; margin: 0; line-height: 1.05; text-wrap: balance; }
+h1, h2 { font-family: var(--body); font-weight: 700; margin: 0; line-height: 1.1; text-wrap: balance; color: var(--heading); letter-spacing: -0.01em; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font-size: 13px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }

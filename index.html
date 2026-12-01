@@ -10,12 +10,15 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 980px; margin: 0 auto; display: grid; gap: 28px; padding-top: clamp(8px, 5vh, 56px); }
 .hero { display: grid; gap: 10px; }
-.hero h1 { font-size: clamp(44px, 9vw, 84px); line-height: .95; }
+.hero h1 { font-size: clamp(40px, 8vw, 76px); line-height: 1; }
+.hero .brand img { height: 72px; }
+.hero .brand b { font-size: 22px; }
 .hero p { margin: 0; color: var(--muted); font-size: clamp(17px, 2.2vw, 20px); line-height: 1.45; max-width: 60ch; }
 .apps { display: flex; flex-wrap: wrap; gap: 6px; }
 .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
@@ -33,7 +36,7 @@
 <body>
 <div class="app">
   <header class="hero">
-    <span class="brand">Vélo Salon</span>
+    <a class="brand" href="./"><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
     <h1>Rouler ensemble, chacun chez soi</h1>
     <p>Une séance de home trainer en groupe pendant un appel Google Meet : même décompte, mêmes intervalles, peu importe l'appli de chacun.</p>
     <div class="apps"><span class="chip">Zwift</span><span class="chip">MyWhoosh</span><span class="chip">Rouvy</span><span class="chip">TrainingPeaks Virtual</span><span class="chip">ou aucune appli</span></div>
@@ -46,7 +49,7 @@
       <a class="btn primary" id="hostBtn" href="hote.html?inviter">Ouvrir ma salle</a>
       <button class="link" id="newRoom" hidden>Créer une nouvelle salle (nouveau code et PIN)</button>
     </div>
-    <div class="choice" style="--c: var(--z3)">
+    <div class="choice" style="--c: var(--brand2)">
       <h2>Rejoindre une séance</h2>
       <p>Entre le code de la salle donné par l'hôte. Le PIN et ton prénom te seront demandés juste après.</p>
       <form class="row" id="joinForm">
