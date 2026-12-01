@@ -2,7 +2,16 @@
 
 Séances de home trainer en groupe pendant un appel Google Meet, peu importe l'application de chacun (Zwift, MyWhoosh, Rouvy, TrainingPeaks Virtual… ou aucune).
 
-- `index.html` : écran de l'hôte, à partager dans Meet. Importe une séance `.zwo`, `.erg`, `.mrc` ou `.fit` et l'affiche en % de FTP avec décompte 3-2-1-GO.
-- `workout.js` : lecture des fichiers de séance.
+Site : https://felixroy1.github.io/velo-salon/
 
-À venir : page athlète (connexion Bluetooth au home trainer, mode ERG ou lecture seule des watts), salle avec code PIN, tableau des watts en direct pour l'hôte.
+| Page | Pour qui | Rôle |
+|---|---|---|
+| `index.html` | Hôte | Écran à partager dans Meet : séance en % de FTP, décompte 3-2-1-GO synchronisé, salle avec code et PIN, invitation. |
+| `tableau.html` | Hôte (privé) | Watts et cadence de chaque athlète en direct. À ouvrir dans une autre fenêtre, non partagée. |
+| `athlete.html` | Athlètes | Rejoindre avec code + PIN, puis : **avec appli** (lecture seule des watts, l'appli garde le contrôle) ou **sans appli** (la page pilote le home trainer en ERG selon la FTP). |
+
+Fichiers : `workout.js` (lecture .zwo/.erg/.mrc/.fit), `ui.js` (affichage partagé), `net.js` (Firebase), `ble.js` (Bluetooth FTMS / Cycling Power + simulateur), `config.js` (projet Firebase), `database.rules.json` (règles de sécurité à coller dans la console Firebase).
+
+**Tester sans réseau ni vélo** : ajouter `?test` à l'adresse des trois pages (ex. `index.html?test`, puis `athlete.html?test&salle=CODE`) dans le même navigateur, et choisir « Tester sans vélo (simulateur) ».
+
+Navigateurs athlètes : Chrome ou Edge (ordinateur, Android). Sur iPhone/iPad : appli gratuite Bluefy.

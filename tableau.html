@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vélo Salon · Tableau des watts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+.app { max-width: 1600px; margin: 0 auto; display: grid; gap: 14px; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
+.top h1 { font-size: clamp(26px, 3vw, 36px); }
+.now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; font-size: 18px; }
+.now b { font: 700 32px var(--display); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 6px; position: relative; overflow: hidden; min-width: 0; }
+.card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 5px; background: var(--sc, var(--line)); }
+.card .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card .name { font: 700 24px var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.card .w { font: 700 64px/0.9 var(--display); }
+.card .w small { font-size: .38em; color: var(--muted); margin-left: .06em; }
+.card .meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 15px; }
+.card.off .w { color: var(--muted); }
+.card .st { font-weight: 600; font-size: 14px; }
+.ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+.empty { padding: 40px 20px; text-align: center; color: var(--muted); font-size: 18px; }
+.sumrow { display: flex; flex-wrap: wrap; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div style="display:grid; gap:4px">
+      <span class="brand">Vélo Salon · privé</span>
+      <h1>Tableau des watts</h1>
+    </div>
+    <div class="sumrow" id="sum"></div>
+  </header>
+  <div class="panel now" id="now">Connexion…</div>
+  <div id="msg"></div>
+  <div class="grid" id="grid"></div>
+  <p class="hint">Ce tableau n'est visible que par vous. Ne partagez pas cette fenêtre dans Meet, partagez l'onglet de l'écran de séance.</p>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script src="ui.js"></script>
+<script src="net.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const { store, zoneOf, zVar, r100, fmt, escapeHtml } = UI;
+  let riders = {}, sess = null, W = null;
+
+  async function start() {
+    const r = store.json('room');
+    try {
+      await Net.init();
+      if (!r) throw new Error('Aucune salle trouvée. Ouvrez d’abord l’écran de l’hôte dans ce navigateur.');
+      const key = await Net.roomKey(r.code, r.pin);
+      const meta = await Net.get(Net.room(key) + '/meta');
+      if (!meta || meta.host !== Net.uid) throw new Error('Ce tableau doit être ouvert dans le même navigateur que l’écran de l’hôte.');
+      document.title = `Tableau · salle ${r.code}`;
+      Net.on(Net.room(key) + '/riders', (v) => { riders = v || {}; draw(); });
+      Net.on(Net.room(key) + '/session', (v) => {
+        sess = v;
+        if (v && v.workout) { const s = v.workout.segments; W = { total: v.workout.total, segments: (Array.isArray(s) ? s : Object.values(s)).map((x) => Object.assign({ p0: null, p1: null }, x, { p1: x.p1 ?? x.p0 ?? null })) }; }
+      });
+    } catch (e) {
+      $('msg').innerHTML = `<div class="notice error">${escapeHtml(e.message)}</div>`;
+      $('now').hidden = true;
+    }
+  }
+
+  function draw() {
+    const now = Net.now();
+    // séance en cours
+    if (W && sess) {
+      const t = UI.elapsedOf(sess, now, W.total); const cd = UI.countdownOf(sess, now);
+      const started = (sess.state === 'running' && cd <= 0) || sess.state === 'paused';
+      const i = UI.segIndexAt(W, Math.min(t, W.total - 0.001)); const s = W.segments[i];
+      const p = UI.pctAt(W, started ? t : s.start);
+      const st = sess.state === 'done' ? 'Séance terminée' : sess.state === 'paused' ? 'En pause' : cd > 0 ? `Départ dans ${Math.ceil(cd)}` : started ? 'En cours' : 'Pas encore démarrée';
+      $('now').innerHTML = `<span class="label">${st}</span><span>Intervalle <b>${p == null ? 'libre' : r100(p) + ' %'}</b></span><span>reste <b>${fmt(started ? s.start + s.dur - t : s.dur)}</b></span><span>écoulé <b>${fmt(t)}</b> / ${fmt(W.total)}</span>`;
+    } else $('now').textContent = 'En attente de la séance…';
+
+    const list = Object.entries(riders).map(([uid, r]) => Object.assign({ uid }, r)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr'));
+    const fresh = (r) => r.t && now - r.t < 6000;
+    const live = list.filter((r) => fresh(r) && r.status === 'ok');
+    $('sum').innerHTML = [
+      `<span class="chip${live.length ? ' live' : ''}">${live.length} / ${list.length} avec données</span>`,
+      `<span class="chip">${list.filter((r) => r.mode === 'read').length} avec appli</span>`,
+      `<span class="chip">${list.filter((r) => r.mode === 'erg').length} sans appli</span>`,
+      live.length ? `<span class="chip">Moyenne ${Math.round(live.reduce((a, r) => a + (r.power || 0), 0) / live.length)} W</span>` : '',
+    ].join('');
+
+    if (!list.length) { $('grid').innerHTML = '<div class="empty panel" style="grid-column:1/-1">Personne pour l’instant. Envoyez l’invitation depuis l’écran de l’hôte (bouton « Inviter les athlètes »).</div>'; return; }
+    $('grid').innerHTML = list.map((r) => {
+      const ok = fresh(r) && r.status === 'ok';
+      let st, cls;
+      if (!fresh(r)) { st = 'Signal perdu'; cls = 'bad'; }
+      else if (r.status === 'ok') { st = 'Données reçues'; cls = 'ok'; }
+      else if (r.status === 'nodata') { st = 'Connecté, pas de données'; cls = 'warn'; }
+      else if (r.status === 'lost') { st = 'Home trainer déconnecté'; cls = 'bad'; }
+      else { st = 'Home trainer non connecté'; cls = 'warn'; }
+      let sc = 'var(--line)', extra = '';
+      if (ok && r.mode === 'erg' && r.target) {
+        const d = (r.power - r.target) / r.target;
+        sc = Math.abs(d) <= 0.05 ? 'var(--ok)' : Math.abs(d) <= 0.1 ? 'var(--warn)' : 'var(--bad)';
+        extra = `<span>Cible ${r.target} W (${d >= 0 ? '+' : ''}${Math.round(d * 100)} %)</span>`;
+      } else if (ok && r.mode === 'erg' && r.ftp) {
+        sc = zVar(zoneOf(r.power / r.ftp));
+      } else if (ok) sc = 'var(--accent)';
+      return `<div class="card${ok ? '' : ' off'}" style="--sc:${sc}">
+        <div class="head"><span class="name">${escapeHtml(r.name)}</span><span class="chip">${r.mode === 'erg' ? 'Sans appli' : 'Avec appli'}</span></div>
+        <div class="w">${ok && r.power != null ? r.power : '–'}<small>W</small></div>
+        <div class="meta"><span>${ok && r.cad != null ? r.cad + ' rpm' : '– rpm'}</span>${extra}${r.mode === 'erg' && r.ftp ? `<span>FTP ${r.ftp} W</span>` : ''}</div>
+        <span class="st ${cls}">● ${st}</span>
+      </div>`;
+    }).join('');
+  }
+  setInterval(draw, 1000);
+  start();
+})();
+</script>
+</body>
+</html>
