@@ -28,6 +28,9 @@ form { display: grid; gap: 14px; }
 .mode strong { font: 700 26px var(--display); }
 .mode span { color: var(--muted); line-height: 1.4; }
 .mode.wip { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+.mode:disabled { cursor: not-allowed; opacity: .75; }
+.mode:disabled:hover { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+.mode .badge { display: inline-flex; align-items: center; gap: 6px; }
 .mode.wip[aria-pressed="true"] { border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 22%, transparent); }
 .mode .badge { justify-self: start; font: 700 12px var(--body); letter-spacing: .08em; text-transform: uppercase; color: #fff; background: var(--bad); padding: 4px 9px; border-radius: 6px; }
 .ftpbox { display: grid; gap: 8px; }
@@ -100,10 +103,10 @@ form { display: grid; gap: 14px; }
   <section class="screen" id="sMode" hidden>
     <h1>Comment roules-tu aujourd'hui ?</h1>
     <div class="modes">
-      <button class="mode wip" id="mRead" aria-pressed="false" type="button">
-        <span class="badge">En construction</span>
+      <button class="mode wip" id="mRead" aria-pressed="false" type="button" disabled aria-disabled="true">
+        <span class="badge"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg> En construction · indisponible</span>
         <strong>J'utilise déjà une appli</strong>
-        <span>Zwift, MyWhoosh, Rouvy, TrainingPeaks Virtual… Tu suis le décompte et la séance ici, et tu la fais dans ton appli. L'envoi de tes watts à l'hôte est en construction : la plupart des home trainers n'acceptent qu'une seule connexion à la fois.</span>
+        <span>Zwift, MyWhoosh, Rouvy, TrainingPeaks Virtual… Pas disponible pour l'instant : la plupart des home trainers n'acceptent qu'une seule connexion à la fois. En attendant, choisis « Je n'ai pas d'appli ».</span>
       </button>
       <button class="mode" id="mErg" aria-pressed="false" type="button">
         <strong>Je n'ai pas d'appli</strong>
@@ -223,7 +226,8 @@ form { display: grid; gap: 14px; }
   // ---------- État
   let me = store.json('athlete') || {};           // { name, ftp, mode, intensity }
   let room = null, sess = null, W = null, unsubSess = null;
-  let mode = me.mode || null;                     // 'read' | 'erg'
+  const READ_ENABLED = false;                      // mode « avec appli » en construction : désactivé pour l'instant
+  let mode = me.mode === 'read' && !READ_ENABLED ? null : me.mode || null; // 'read' | 'erg'
   let trainer = null, connecting = false, skipped = false, manualOff = false;
   let noControl = false, failedTrainer = null; // noControl : home trainer lu mais pas pilotable
   const lowW = () => Math.round((me.ftp || 150) * 0.4);
@@ -339,7 +343,7 @@ form { display: grid; gap: 14px; }
     $('ftpBox').hidden = m !== 'erg'; $('modeNext').disabled = !m; $('modeErr').hidden = true;
     if (m === 'erg') setTimeout(() => $('fFtp').focus(), 50);
   }
-  $('mRead').addEventListener('click', () => selectMode('read'));
+  $('mRead').addEventListener('click', () => { if (READ_ENABLED) selectMode('read'); });
   $('mErg').addEventListener('click', () => selectMode('erg'));
   $('modeNext').addEventListener('click', () => {
     if (mode === 'erg') {
@@ -395,9 +399,9 @@ form { display: grid; gap: 14px; }
         : 'Tu ne vois pas ton home trainer dans la liste ? Vérifie qu’il est allumé, pédale un coup, et ferme les autres applis qui y sont connectées.',
         mode === 'read' ? '<button id="toErg">Passer en mode Sans appli</button>' : '');
     } else if (k === 'busy') {
-      msg('error', `<strong>${escapeHtml(e.message)}</strong> En mode <em>Sans appli</em>, c'est la page qui pilote : ferme complètement l'autre appli (ou déconnecte-la du home trainer), puis réessaie. Si tu veux garder ton appli, choisis plutôt <em>J'utilise déjà une appli</em>.`, '<button id="retry">Réessayer</button><button id="noCtl">Continuer sans pilotage</button><button id="toRead">J’utilise déjà une appli</button>');
+      msg('error', `<strong>${escapeHtml(e.message)}</strong> En mode <em>Sans appli</em>, c'est la page qui pilote : ferme complètement l'autre appli (ou déconnecte-la du home trainer), puis réessaie.`, '<button id="retry">Réessayer</button><button id="noCtl">Continuer sans pilotage</button>');
     } else if (k === 'noerg') {
-      msg('error', `<strong>Ce home trainer ne peut pas être piloté par la page.</strong> Tu peux quand même faire la séance : la page lit tes watts et t'affiche la cible, et tu règles l'effort toi-même (vitesses ou résistance du home trainer). <span class="hint">(${escapeHtml(e.message)})</span>`, '<button class="primary" id="noCtl">Continuer sans pilotage</button><button id="retry">Réessayer</button><button id="toRead">Utiliser plutôt mon appli</button>');
+      msg('error', `<strong>Ce home trainer ne peut pas être piloté par la page.</strong> Tu peux quand même faire la séance : la page lit tes watts et t'affiche la cible, et tu règles l'effort toi-même (vitesses ou résistance du home trainer). <span class="hint">(${escapeHtml(e.message)})</span>`, '<button class="primary" id="noCtl">Continuer sans pilotage</button><button id="retry">Réessayer</button>');
     } else if (k === 'read') {
       msg('error', `<strong>Connecté, mais impossible de lire la puissance.</strong> As-tu bien choisi ton home trainer dans la liste ? <span class="hint">(${escapeHtml(e.message)})</span>`, '<button id="retry">Réessayer</button>');
     } else if (mode === 'read') {
