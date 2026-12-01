@@ -132,11 +132,11 @@ form { display: grid; gap: 14px; }
       <button class="mode wip" id="mRead" aria-pressed="false" type="button" disabled aria-disabled="true">
         <span class="badge"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg> En construction · indisponible</span>
         <strong>J'utilise déjà une appli</strong>
-        <span>Zwift, MyWhoosh, Rouvy, TrainingPeaks Virtual… Pas disponible pour l'instant : la plupart des home trainers n'acceptent qu'une seule connexion à la fois. En attendant, choisis « Je n'ai pas d'appli ».</span>
+        <span>Zwift, MyWhoosh, Rouvy, TrainingPeaks Virtual… Pas disponible pour l'instant : la plupart des home trainers n'acceptent qu'une seule connexion à la fois. En attendant, choisis « M'entraîner sur ce site ».</span>
       </button>
       <button class="mode" id="mErg" aria-pressed="false" type="button">
-        <strong>Je n'ai pas d'appli</strong>
-        <span>Cette page te montre ta séance en watts selon ta FTP. Au choix : elle règle la résistance automatiquement (mode ERG), ou tu gères l'effort avec tes vitesses (mode libre).</span>
+        <strong>M'entraîner sur ce site</strong>
+        <span>Tu fais ta séance directement ici, pas besoin d'autre appli. Tu vois tes cibles en watts selon ta FTP, et la page règle la résistance de ton home trainer (ERG) ou te laisse gérer avec tes vitesses (libre).</span>
       </button>
     </div>
     <div class="panel ftpbox narrow" id="ftpBox" hidden>
@@ -322,7 +322,7 @@ form { display: grid; gap: 14px; }
     $('who').hidden = !room;
     if (!room) return;
     $('whoRoom').textContent = `Salle ${room.code}`; $('whoName').textContent = me.name || '';
-    $('whoMode').textContent = mode === 'erg' ? `Sans appli · FTP ${Math.round((me.ftp || 0) * intensity)} W` : mode === 'read' ? 'Avec mon appli' : '';
+    $('whoMode').textContent = mode === 'erg' ? `Sur ce site · FTP ${Math.round((me.ftp || 0) * intensity)} W` : mode === 'read' ? 'Avec mon appli' : '';
     $('whoMode').hidden = !mode;
   }
 
@@ -428,17 +428,17 @@ form { display: grid; gap: 14px; }
     const k = e.kind || 'connect';
     if (k === 'cancel') {
       msg('', mode === 'read'
-        ? 'Tu ne vois pas ton home trainer dans la liste ? Il est sûrement déjà connecté à ton appli et n’accepte <strong>qu’une seule connexion Bluetooth</strong> (Tacx Neo 2T, Elite Direto, Saris…). Solutions : relier ton appli au home trainer en <strong>ANT+</strong> (clé USB), ou passer en mode <em>Sans appli</em>.'
+        ? 'Tu ne vois pas ton home trainer dans la liste ? Il est sûrement déjà connecté à ton appli et n’accepte <strong>qu’une seule connexion Bluetooth</strong> (Tacx Neo 2T, Elite Direto, Saris…). Solutions : relier ton appli au home trainer en <strong>ANT+</strong> (clé USB), ou t'entraîner <em>sur ce site</em>.'
         : 'Tu ne vois pas ton home trainer dans la liste ? Vérifie qu’il est allumé, pédale un coup, et ferme les autres applis qui y sont connectées.',
-        mode === 'read' ? '<button id="toErg">Passer en mode Sans appli</button>' : '');
+        mode === 'read' ? '<button id="toErg">M’entraîner sur ce site</button>' : '');
     } else if (k === 'busy') {
-      msg('error', `<strong>${escapeHtml(e.message)}</strong> En mode <em>Sans appli</em>, c'est la page qui pilote : ferme complètement l'autre appli (ou déconnecte-la du home trainer), puis réessaie.`, '<button id="retry">Réessayer</button><button id="noCtl">Continuer sans pilotage</button>');
+      msg('error', `<strong>${escapeHtml(e.message)}</strong> Quand tu t'entraînes <em>sur ce site</em>, c'est la page qui pilote : ferme complètement l'autre appli (ou déconnecte-la du home trainer), puis réessaie.`, '<button id="retry">Réessayer</button><button id="noCtl">Continuer sans pilotage</button>');
     } else if (k === 'noerg') {
       msg('error', `<strong>Ce home trainer ne peut pas être piloté par la page.</strong> Tu peux quand même faire la séance : la page lit tes watts et t'affiche la cible, et tu règles l'effort toi-même (vitesses ou résistance du home trainer). <span class="hint">(${escapeHtml(e.message)})</span>`, '<button class="primary" id="noCtl">Continuer sans pilotage</button><button id="retry">Réessayer</button>');
     } else if (k === 'read') {
       msg('error', `<strong>Connecté, mais impossible de lire la puissance.</strong> As-tu bien choisi ton home trainer dans la liste ? <span class="hint">(${escapeHtml(e.message)})</span>`, '<button id="retry">Réessayer</button>');
     } else if (mode === 'read') {
-      msg('error', `<strong>Impossible de lire ton home trainer.</strong> Il n’accepte sûrement qu’une seule connexion Bluetooth, déjà prise par ton appli. Solutions : connecter ton appli en <strong>ANT+</strong>, ou passer en mode <em>Sans appli</em>. <span class="hint">(${escapeHtml(e.message)})</span>`, '<button id="retry">Réessayer</button><button id="toErg">Passer en mode Sans appli</button>');
+      msg('error', `<strong>Impossible de lire ton home trainer.</strong> Il n’accepte sûrement qu’une seule connexion Bluetooth, déjà prise par ton appli. Solutions : connecter ton appli en <strong>ANT+</strong>, ou t'entraîner <em>sur ce site</em>. <span class="hint">(${escapeHtml(e.message)})</span>`, '<button id="retry">Réessayer</button><button id="toErg">M’entraîner sur ce site</button>');
     } else {
       msg('error', `<strong>Connexion impossible.</strong> Vérifie que le home trainer est allumé et qu’aucune autre appli n’y est connectée, puis réessaie. <span class="hint">(${escapeHtml(e.message)})</span>`, '<button id="retry">Réessayer</button>');
     }

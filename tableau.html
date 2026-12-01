@@ -135,7 +135,7 @@
     $('sum').innerHTML = [
       `<span class="chip${live.length ? ' live' : ''}">${live.length} / ${list.length} avec données</span>`,
       `<span class="chip">${list.filter((r) => r.mode === 'read').length} avec appli</span>`,
-      `<span class="chip">${list.filter((r) => r.mode === 'erg').length} sans appli</span>`,
+      `<span class="chip">${list.filter((r) => r.mode === 'erg').length} sur ce site</span>`,
       live.length ? `<span class="chip">Moyenne ${Math.round(live.reduce((a, r) => a + (r.power || 0), 0) / live.length)} W</span>` : '',
       unit === 'pct' && list.some((r) => !r.ftp) ? '<span class="chip">% FTP : seulement pour les athlètes qui ont donné leur FTP</span>' : '',
     ].join('');
@@ -169,7 +169,7 @@
         sc = zVar(zoneOf(r.power / r.ftp));
       } else if (ok) sc = 'var(--accent)';
       return `<div class="card${ok ? '' : ' off'}" style="--sc:${sc}">
-        <div class="head"><span class="name">${escapeHtml(r.name)}</span><span class="chip">${r.mode === 'erg' ? (r.erg === false ? 'Sans appli · libre' : 'Sans appli · ERG') : 'Avec appli'}</span></div>
+        <div class="head"><span class="name">${escapeHtml(r.name)}</span><span class="chip">${r.mode === 'erg' ? (r.erg === false ? 'Sur ce site · libre' : 'Sur ce site · ERG') : 'Avec appli'}</span></div>
         <div class="w">${val(r, ok)}</div>
         <div class="meta"><span>${ok && r.cad != null ? r.cad + ' rpm' : '– rpm'}</span>${fresh(r) && r.hr ? `<span class="hr">♥ ${r.hr} bpm</span>` : ''}${extra}${r.mode === 'erg' && r.ftp ? `<span>FTP ${r.ftp} W${unit === 'pct' && ok && r.power != null ? ` · ${r.power} W` : ''}</span>` : ''}</div>
         <span class="st ${cls}">● ${st}</span>
