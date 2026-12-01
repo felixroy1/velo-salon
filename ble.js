@@ -10,7 +10,7 @@
   'use strict';
   // UUID complets (mieux acceptés que les nombres courts par certains navigateurs, dont Bluefy sur iPad)
   const u = (n) => `0000${n.toString(16)}-0000-1000-8000-00805f9b34fb`;
-  const FTMS = u(0x1826), IBD = u(0x2ad2), CP = u(0x2ad9), CPS = u(0x1818), CPM = u(0x2a63);
+  const FTMS = u(0x1826), IBD = u(0x2ad2), CP = u(0x2ad9), FEATURES = u(0x2acc), CPS = u(0x1818), CPM = u(0x2a63);
   const TACX = '6e40fec1-b5a3-f393-e0a9-e50e24dcca9e', TACX_RX = '6e40fec2-b5a3-f393-e0a9-e50e24dcca9e', TACX_TX = '6e40fec3-b5a3-f393-e0a9-e50e24dcca9e';
   const WAHOO_CP = 'a026e005-0a7d-4ab3-97fa-f1500f9feb8b'; // dans le service Cycling Power des Kickr
   const KNOWN = { [FTMS]: 'FTMS', [CPS]: 'Cycling Power', [TACX]: 'Tacx FE-C', [u(0x1816)]: 'Vitesse/cadence', [u(0x180d)]: 'Cardio', [u(0x180a)]: 'Infos appareil' };
@@ -61,6 +61,7 @@
     catch (e) { throw new TrainerError('connect', describe(e)); }
     const ftms = await svc(server, FTMS), cps = await svc(server, CPS), tacx = await svc(server, TACX);
     this.services = [ftms && 'FTMS', cps && 'Cycling Power', tacx && 'Tacx FE-C'].filter(Boolean);
+    this.controlError = null; this.ergSupported = false; this.slopeSupported = false;
 
     // --- lecture des watts
     try {
@@ -84,27 +85,46 @@
       throw new TrainerError('read', describe(e));
     }
 
-    // --- pilotage (mode sans appli)
-    if (mode === 'erg') {
-      const cp = await chr(ftms, CP);
-      if (cp) await this._setupFtms(cp);
-      else if (tacx && await chr(tacx, TACX_TX)) { this._ctrl = await chr(tacx, TACX_TX); this.control = 'fec'; this.canErg = true; }
-      else if (await chr(cps, WAHOO_CP)) {
-        this._ctrl = await chr(cps, WAHOO_CP); this.control = 'wahoo';
-        try { this._ctrl.oncharacteristicvaluechanged = () => {}; await this._ctrl.startNotifications(); } catch (e) { /* facultatif */ }
-        try { await this._write([0x20, 0xee, 0xfc]); } catch (e) { /* déverrouillage facultatif selon les versions */ }
-        this.canErg = true;
-      } else {
-        dev.gatt.disconnect();
-        throw new TrainerError('noerg', `Ce home trainer ne propose aucun mode de pilotage que la page connaît (trouvé : ${this.services.join(', ') || 'rien'}).`);
-      }
-    }
+    // --- pilotage (mode sans appli) : on essaie chaque protocole connu, l'un après l'autre
     this.connected = true;
+    if (mode === 'erg') {
+      const why = []; let busy = false;
+      const cp = await chr(ftms, CP);
+      if (cp) {
+        const r = await this._tryFtms(cp, await chr(ftms, FEATURES));
+        if (r === true) return this;
+        if (r && r.busy) busy = true;
+        why.push(r.msg);
+      }
+      const tx = await chr(tacx, TACX_TX);
+      if (tx) { this._ctrl = tx; this.control = 'fec'; this.canErg = true; this.ergSupported = true; this.slopeSupported = true; return this; }
+      const wc = await chr(cps, WAHOO_CP);
+      if (wc) {
+        this._ctrl = wc; this.control = 'wahoo';
+        try { wc.oncharacteristicvaluechanged = () => {}; await wc.startNotifications(); } catch (e) { /* facultatif */ }
+        try { await this._write([0x20, 0xee, 0xfc]); } catch (e) { /* déverrouillage facultatif selon les versions */ }
+        this.canErg = true; this.ergSupported = true; this.slopeSupported = true; return this;
+      }
+      if (busy) {
+        throw new TrainerError('busy', 'Le home trainer est déjà piloté par une autre appli (Zwift, appli du fabricant…).');
+      }
+      // Aucun pilotage possible : on reste connecté en lecture, la séance continue sans pilotage
+      this._ctrl = null; this.control = null; this.canErg = false;
+      this.controlError = why.length ? why.join(' ') : `Aucun protocole de pilotage reconnu (trouvé : ${this.services.join(', ') || 'rien'}).`;
+    }
     return this;
   };
 
-  Trainer.prototype._setupFtms = async function (cp) {
-    const dev = this.dev;
+  // FTMS : demander le contrôle. Renvoie true, ou { msg, busy } en cas d'échec (sans se déconnecter)
+  Trainer.prototype._tryFtms = async function (cp, feat) {
+    // fonctions annoncées : bit 3 = consigne de puissance (ERG), bit 13 = simulation de pente
+    this.ergSupported = true; this.slopeSupported = true;
+    if (feat) {
+      try {
+        const v = await feat.readValue();
+        if (v.byteLength >= 8) { const t = v.getUint32(4, true); if (t) { this.ergSupported = !!(t & (1 << 3)); this.slopeSupported = !!(t & (1 << 13)); } }
+      } catch (e) { /* inconnu : on suppose que tout est possible */ }
+    }
     try {
       this._ctrl = cp; this.control = 'ftms';
       // Réponses : [0x80, code demandé, résultat] (1 = accepté, 5 = contrôle refusé)
@@ -114,18 +134,20 @@
       };
       await cp.startNotifications();
     } catch (e) {
-      dev.gatt.disconnect();
-      throw new TrainerError('noerg', 'Le home trainer refuse le pilotage. ' + describe(e));
+      this._ctrl = null; this.control = null;
+      return { msg: 'FTMS : abonnement refusé (' + describe(e) + ').' };
     }
-    const res = await this._request(0x00, [0x00]); // demander le contrôle
+    let res;
+    try { res = await this._request(0x00, [0x00]); } // demander le contrôle
+    catch (e) { this._ctrl = null; this.control = null; return { msg: 'FTMS : écriture refusée (' + describe(e) + ').' }; }
     if (res !== null && res !== 1) {
-      dev.gatt.disconnect();
-      throw new TrainerError('busy', res === 5
-        ? 'Le home trainer est déjà piloté par une autre appli (Zwift, appli du fabricant…).'
-        : `Le home trainer a refusé la demande de pilotage (code ${res}).`);
+      this._ctrl = null; this.control = null;
+      return { busy: res === 5, msg: res === 5 ? 'FTMS : déjà piloté par une autre appli.' : `FTMS : demande de pilotage refusée (code ${res}).` };
     }
     try { await this._request(0x07, [0x07]); } catch (e) { /* « démarrer » est facultatif */ }
+    if (!this.ergSupported && !this.slopeSupported) { this._ctrl = null; this.control = null; return { msg: 'FTMS : ni consigne de puissance ni pente disponibles.' }; }
     this.canErg = true;
+    return true;
   };
 
   // Écrit une commande FTMS et attend la réponse (null si aucune réponse en 2 s)
@@ -232,7 +254,7 @@
   SimTrainer.prototype = Object.create(Trainer.prototype);
   SimTrainer.prototype.connect = async function (mode) {
     await new Promise((r) => setTimeout(r, 600));
-    this.connected = true; this.canErg = mode === 'erg';
+    this.connected = true; this.canErg = mode === 'erg'; this.ergSupported = true; this.slopeSupported = true; this.controlError = null;
     let base = 190;
     this._timer = setInterval(() => {
       base += (Math.random() - 0.5) * 12; base = Math.min(260, Math.max(140, base));

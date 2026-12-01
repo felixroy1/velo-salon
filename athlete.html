@@ -311,7 +311,7 @@ form { display: grid; gap: 14px; }
     $('connectBtn').disabled = true; $('connectBtn').textContent = 'Connexion…'; $('connectMsg').hidden = true;
     try {
       await t.connect(mode, all);
-      trainer = t; skipped = false; manualOff = false; noControl = false;
+      trainer = t; skipped = false; manualOff = false; noControl = mode === 'erg' && !t.canErg; // pilotage impossible : on continue sans
       t.onDisconnect = () => { render(); };
       goRide();
     } catch (e) {
@@ -326,7 +326,7 @@ form { display: grid; gap: 14px; }
         : 'Tu ne vois pas ton home trainer dans la liste ? Vérifie qu’il est allumé, pédale un coup, et ferme les autres applis qui y sont connectées.',
         mode === 'read' ? '<button id="toErg">Passer en mode Sans appli</button>' : '');
     } else if (k === 'busy') {
-      msg('error', `<strong>${escapeHtml(e.message)}</strong> En mode <em>Sans appli</em>, c'est la page qui pilote : ferme complètement l'autre appli (ou déconnecte-la du home trainer), puis réessaie. Si tu veux garder ton appli, choisis plutôt <em>J'utilise déjà une appli</em>.`, '<button id="retry">Réessayer</button><button id="toRead">J’utilise déjà une appli</button>');
+      msg('error', `<strong>${escapeHtml(e.message)}</strong> En mode <em>Sans appli</em>, c'est la page qui pilote : ferme complètement l'autre appli (ou déconnecte-la du home trainer), puis réessaie. Si tu veux garder ton appli, choisis plutôt <em>J'utilise déjà une appli</em>.`, '<button id="retry">Réessayer</button><button id="noCtl">Continuer sans pilotage</button><button id="toRead">J’utilise déjà une appli</button>');
     } else if (k === 'noerg') {
       msg('error', `<strong>Ce home trainer ne peut pas être piloté par la page.</strong> Tu peux quand même faire la séance : la page lit tes watts et t'affiche la cible, et tu règles l'effort toi-même (vitesses ou résistance du home trainer). <span class="hint">(${escapeHtml(e.message)})</span>`, '<button class="primary" id="noCtl">Continuer sans pilotage</button><button id="retry">Réessayer</button><button id="toRead">Utiliser plutôt mon appli</button>');
     } else if (k === 'read') {
@@ -371,7 +371,7 @@ form { display: grid; gap: 14px; }
   $('tRecon').addEventListener('click', async () => {
     if (!trainer) { goConnect(); return; }
     $('tRecon').disabled = true; $('tRecon').textContent = 'Reconnexion…';
-    try { await trainer.reconnect(mode); manualOff = false; lastTarget = null; }
+    try { await trainer.reconnect(mode); manualOff = false; lastTarget = null; noControl = mode === 'erg' && !trainer.canErg; syncControl(); }
     catch (e) { goConnect(); handleConnectError(e); }
     finally { $('tRecon').disabled = false; $('tRecon').textContent = 'Reconnecter le home trainer'; render(); }
   });
@@ -388,9 +388,14 @@ form { display: grid; gap: 14px; }
     $('cErg').setAttribute('aria-pressed', String(ergOn)); $('cFree').setAttribute('aria-pressed', String(!ergOn));
     $('cHint').textContent = ergOn ? 'La page règle la puissance pour toi.' : 'Tu gères l’effort avec tes vitesses pour atteindre la cible.';
     $('slopeBox').hidden = ergOn; $('sVal').textContent = `${slope} %`;
+    const canE = !trainer || trainer.ergSupported !== false, canS = !trainer || trainer.slopeSupported !== false;
+    if (!noControl && !canE && ergOn) { ergOn = false; return syncControl(); } // ERG non proposé par ce home trainer
+    $('cErg').hidden = !canE;
+    if (!ergOn && !canS) { $('slopeBox').hidden = true; $('cHint').textContent = 'Tu gères l’effort avec tes vitesses (pente non réglable sur ce home trainer).'; }
     if (noControl) {
       $('cErg').parentElement.hidden = true; $('slopeBox').hidden = true;
-      $('cHint').textContent = 'Pilotage non disponible sur ce home trainer : vise la cible avec tes vitesses ou la résistance.';
+      $('cHint').textContent = 'Pilotage non disponible sur ce home trainer : vise la cible avec tes vitesses ou la résistance.'
+        + (trainer && trainer.controlError ? ` (${trainer.controlError})` : '');
     } else $('cErg').parentElement.hidden = false;
     lastTarget = null; lastSlope = null;
   }
