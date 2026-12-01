@@ -428,7 +428,7 @@ form { display: grid; gap: 14px; }
     const k = e.kind || 'connect';
     if (k === 'cancel') {
       msg('', mode === 'read'
-        ? 'Tu ne vois pas ton home trainer dans la liste ? Il est sûrement déjà connecté à ton appli et n’accepte <strong>qu’une seule connexion Bluetooth</strong> (Tacx Neo 2T, Elite Direto, Saris…). Solutions : relier ton appli au home trainer en <strong>ANT+</strong> (clé USB), ou t'entraîner <em>sur ce site</em>.'
+        ? 'Tu ne vois pas ton home trainer dans la liste ? Il est sûrement déjà connecté à ton appli et n’accepte <strong>qu’une seule connexion Bluetooth</strong> (Tacx Neo 2T, Elite Direto, Saris…). Solutions : relier ton appli au home trainer en <strong>ANT+</strong> (clé USB), ou t’entraîner <em>sur ce site</em>.'
         : 'Tu ne vois pas ton home trainer dans la liste ? Vérifie qu’il est allumé, pédale un coup, et ferme les autres applis qui y sont connectées.',
         mode === 'read' ? '<button id="toErg">M’entraîner sur ce site</button>' : '');
     } else if (k === 'busy') {
