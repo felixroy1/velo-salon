@@ -29,6 +29,17 @@
 .card .hr { color: var(--bad); font-weight: 700; } .warn { color: var(--warn); } .bad { color: var(--bad); }
 .empty { padding: 40px 20px; text-align: center; color: var(--muted); font-size: 18px; }
 .sumrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.tools .sp { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { border: none; border-radius: 0; padding: 9px 16px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.card .w small.u { font-size: .38em; }
+/* plein écran : cartes plus grandes, lisibles de loin */
+:fullscreen .app, .app.fs { max-width: none; }
+:fullscreen .grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+:fullscreen .card .w { font-size: 84px; }
+:fullscreen .card .name { font-size: 30px; }
 </style>
 </head>
 <body>
@@ -40,7 +51,18 @@
     </div>
     <div class="sumrow" id="sum"></div>
   </header>
-  <div class="hint" id="hostCode"></div>
+  <div class="tools">
+    <span class="hint" id="roomInfo"></span>
+    <span class="hint" id="hostBox" hidden>· Code hôte <b id="hostCode">••••-••••</b> <button class="link" id="showHost">Afficher</button></span>
+    <span class="sp"></span>
+    <div class="seg" role="group" aria-label="Unité affichée">
+      <button id="uW" aria-pressed="true">Watts</button><button id="uP" aria-pressed="false">% FTP</button>
+    </div>
+    <button id="fsBtn">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+      <span id="fsTxt">Plein écran</span>
+    </button>
+  </div>
   <div class="panel now" id="now">Connexion…</div>
   <div id="msg"></div>
   <div class="grid" id="grid"></div>
@@ -57,7 +79,21 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const { store, zoneOf, zVar, r100, fmt, escapeHtml } = UI;
-  let riders = {}, sess = null, W = null;
+  let riders = {}, sess = null, W = null, hostCode = null;
+  let unit = store.get('boardUnit') === 'pct' ? 'pct' : 'w';
+  function syncUnit() { $('uW').setAttribute('aria-pressed', String(unit === 'w')); $('uP').setAttribute('aria-pressed', String(unit === 'pct')); }
+  $('uW').addEventListener('click', () => { unit = 'w'; store.set('boardUnit', unit); syncUnit(); draw(); });
+  $('uP').addEventListener('click', () => { unit = 'pct'; store.set('boardUnit', unit); syncUnit(); draw(); });
+  syncUnit();
+  $('showHost').addEventListener('click', () => {
+    const hidden = $('hostCode').textContent.includes('•');
+    $('hostCode').textContent = hidden ? hostCode : '••••-••••'; $('showHost').textContent = hidden ? 'Masquer' : 'Afficher';
+  });
+  $('fsBtn').addEventListener('click', () => {
+    const d = document; const p = d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen && d.documentElement.requestFullscreen();
+    if (p && p.catch) p.catch(() => {});
+  });
+  document.addEventListener('fullscreenchange', () => { $('fsTxt').textContent = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran'; });
 
   async function start() {
     const r = store.json('room');
@@ -68,7 +104,8 @@
       const meta = await Net.get(Net.room(key) + '/meta');
       if (!meta || meta.host !== Net.uid) throw new Error('Ce tableau doit être ouvert dans le même navigateur que l’écran de l’hôte.');
       document.title = `Tableau · salle ${r.code}`;
-      if (r.hostCode) $('hostCode').innerHTML = `Salle <b>${escapeHtml(r.code)}</b> · PIN <b>${escapeHtml(r.pin)}</b> · Code hôte <b>${escapeHtml(r.hostCode)}</b> <span class="hint">(secret : sert à reprendre la salle sur un autre appareil)</span>`;
+      $('roomInfo').innerHTML = `Salle <b>${escapeHtml(r.code)}</b> · PIN <b>${escapeHtml(r.pin)}</b>`;
+      if (r.hostCode) { hostCode = r.hostCode; $('hostBox').hidden = false; }
       Net.on(Net.room(key) + '/riders', (v) => { riders = v || {}; draw(); });
       Net.on(Net.room(key) + '/session', (v) => {
         sess = v;
@@ -100,8 +137,15 @@
       `<span class="chip">${list.filter((r) => r.mode === 'read').length} avec appli</span>`,
       `<span class="chip">${list.filter((r) => r.mode === 'erg').length} sans appli</span>`,
       live.length ? `<span class="chip">Moyenne ${Math.round(live.reduce((a, r) => a + (r.power || 0), 0) / live.length)} W</span>` : '',
+      unit === 'pct' && list.some((r) => !r.ftp) ? '<span class="chip">% FTP : seulement pour les athlètes qui ont donné leur FTP</span>' : '',
     ].join('');
 
+    // watts, ou % de la FTP de l'athlète (si connue)
+    const val = (r, ok) => {
+      if (!ok || r.power == null) return `–<small>${unit === 'pct' && r.ftp ? '%' : 'W'}</small>`;
+      if (unit === 'pct' && r.ftp) return `${Math.round((r.power / r.ftp) * 100)}<small>%</small>`;
+      return `${r.power}<small>W</small>`;
+    };
     if (!list.length) { $('grid').innerHTML = '<div class="empty panel" style="grid-column:1/-1">Personne pour l’instant. Envoyez l’invitation depuis l’écran de l’hôte (bouton « Inviter les athlètes »).</div>'; return; }
     $('grid').innerHTML = list.map((r) => {
       const ok = fresh(r) && r.status === 'ok';
@@ -118,14 +162,16 @@
       if (ok && r.mode === 'erg' && r.target) {
         const d = (r.power - r.target) / r.target;
         sc = Math.abs(d) <= 0.05 ? 'var(--ok)' : Math.abs(d) <= 0.1 ? 'var(--warn)' : 'var(--bad)';
-        extra = `<span>Cible ${r.target} W (${d >= 0 ? '+' : ''}${Math.round(d * 100)} %)</span>`;
+        extra = unit === 'pct' && r.ftp
+          ? `<span>Cible ${Math.round((r.target / r.ftp) * 100)} % (${d >= 0 ? '+' : ''}${Math.round(d * 100)} %)</span>`
+          : `<span>Cible ${r.target} W (${d >= 0 ? '+' : ''}${Math.round(d * 100)} %)</span>`;
       } else if (ok && r.mode === 'erg' && r.ftp) {
         sc = zVar(zoneOf(r.power / r.ftp));
       } else if (ok) sc = 'var(--accent)';
       return `<div class="card${ok ? '' : ' off'}" style="--sc:${sc}">
         <div class="head"><span class="name">${escapeHtml(r.name)}</span><span class="chip">${r.mode === 'erg' ? (r.erg === false ? 'Sans appli · libre' : 'Sans appli · ERG') : 'Avec appli'}</span></div>
-        <div class="w">${ok && r.power != null ? r.power : '–'}<small>W</small></div>
-        <div class="meta"><span>${ok && r.cad != null ? r.cad + ' rpm' : '– rpm'}</span>${fresh(r) && r.hr ? `<span class="hr">♥ ${r.hr} bpm</span>` : ''}${extra}${r.mode === 'erg' && r.ftp ? `<span>FTP ${r.ftp} W</span>` : ''}</div>
+        <div class="w">${val(r, ok)}</div>
+        <div class="meta"><span>${ok && r.cad != null ? r.cad + ' rpm' : '– rpm'}</span>${fresh(r) && r.hr ? `<span class="hr">♥ ${r.hr} bpm</span>` : ''}${extra}${r.mode === 'erg' && r.ftp ? `<span>FTP ${r.ftp} W${unit === 'pct' && ok && r.power != null ? ` · ${r.power} W` : ''}</span>` : ''}</div>
         <span class="st ${cls}">● ${st}</span>
       </div>`;
     }).join('');
