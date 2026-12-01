@@ -120,13 +120,15 @@
     <h2>Inviter les athlètes</h2>
     <div class="row"><span class="label">Lien à coller dans le chat Meet</span><span class="val" id="invLink"></span></div>
     <div class="row"><span class="label">PIN</span><span class="val pin" id="invPin"></span></div>
+    <div class="row"><span class="label">Code hôte · secret, pour reprendre la salle sur un autre appareil</span>
+      <span><span class="val" id="invHost">••••-••••</span> <button class="link" id="showHost">Afficher</button></span></div>
     <div class="btns">
       <button class="primary" id="copyInv">Copier l'invitation</button>
       <button id="newPin">Changer le PIN</button>
       <button id="newRoom">Nouvelle salle</button>
       <button id="closeInv">Fermer</button>
     </div>
-    <p class="hint" id="invMsg">La salle et le PIN restent les mêmes d'une séance à l'autre. Les athlètes peuvent aussi aller sur la page d'accueil, choisir « Rejoindre » et entrer le code. Changer le PIN ou la salle déconnecte les athlètes déjà présents.</p>
+    <p class="hint" id="invMsg">La salle et le PIN restent les mêmes d'une séance à l'autre. Les athlètes peuvent aussi aller sur la page d'accueil, choisir « Rejoindre » et entrer le code. Changer le PIN ou la salle déconnecte les athlètes déjà présents et donne un nouveau code hôte. Ne montrez pas le code hôte à l'écran partagé.</p>
   </div>
 </dialog>
 
@@ -314,7 +316,12 @@
       r = null;
     }
     if (!r) throw new Error('Impossible de créer une salle.');
-    room = r; store.set('room', JSON.stringify({ code: r.code, pin: r.pin }));
+    if (!r.hostCode) { // nouvelle salle (ou salle créée avant les codes hôte) : créer son code hôte secret
+      r.hostCode = Net.newHostCode();
+      await Net.set(Net.room(r.key) + '/secret', { hostCode: r.hostCode });
+      await Net.set('hostLinks/' + await Net.hostLinkId(r.hostCode), { code: r.code, pin: r.pin });
+    }
+    room = r; store.set('room', JSON.stringify({ code: r.code, pin: r.pin, hostCode: r.hostCode }));
     $('roomCode').textContent = r.code; $('inviteBtn').disabled = false;
     if (unsubRiders) unsubRiders();
     unsubRiders = Net.on(Net.room(r.key) + '/riders', (v) => {
@@ -324,10 +331,30 @@
     });
     publish(true);
   }
+  // Reprendre une salle existante avec son code hôte (depuis un autre ordinateur ou navigateur)
+  async function reclaim(code) {
+    const hostCode = Net.normHostCode(code);
+    const link = await Net.get('hostLinks/' + await Net.hostLinkId(hostCode));
+    if (!link) throw new Error('Code hôte inconnu. Vérifiez-le, ou créez une nouvelle salle depuis l’accueil.');
+    const r = { code: link.code, pin: link.pin, hostCode };
+    r.key = await Net.roomKey(r.code, r.pin);
+    try { await Net.set(Net.room(r.key) + '/claims/' + Net.uid, hostCode); }
+    catch (e) { throw new Error('Code hôte refusé. Vérifiez-le, ou créez une nouvelle salle depuis l’accueil.'); }
+    await Net.update(Net.room(r.key) + '/meta', { host: Net.uid });
+    await openRoom(r);
+  }
   async function startNet() {
     try {
       await Net.init(); online = true;
-      await openRoom(new URLSearchParams(location.search).has('nouvelle') ? null : store.json('room'));
+      let pending = null; try { pending = sessionStorage.getItem('reprendre'); sessionStorage.removeItem('reprendre'); } catch (e) { /* ignoré */ }
+      if (pending) {
+        try { await reclaim(pending); }
+        catch (e) {
+          $('roomCode').textContent = '—'; $('ridersChip').textContent = 'Aucune salle';
+          $('netNotice').innerHTML = `<div class="notice error"><span><strong>${escapeHtml(e.message)}</strong></span><a class="btn" href="./${Net.TEST ? '?test' : ''}">Retour à l’accueil</a></div>`;
+          return;
+        }
+      } else await openRoom(new URLSearchParams(location.search).has('nouvelle') ? null : store.json('room'));
       if (new URLSearchParams(location.search).has('inviter') || new URLSearchParams(location.search).has('nouvelle')) { fillInvite(); $('inviteDlg').showModal(); }
     } catch (e) {
       online = false;
@@ -338,7 +365,11 @@
 
   // ---------- Invitation
   const inviteLink = () => new URL('./?salle=' + room.code + (Net.TEST ? '&test' : ''), location.href).href;
-  function fillInvite() { $('invLink').textContent = inviteLink(); $('invPin').textContent = room.pin; }
+  function fillInvite() { $('invLink').textContent = inviteLink(); $('invPin').textContent = room.pin; $('invHost').textContent = '••••-••••'; $('showHost').textContent = 'Afficher'; }
+  $('showHost').addEventListener('click', () => {
+    const hidden = $('invHost').textContent.includes('•');
+    $('invHost').textContent = hidden ? room.hostCode : '••••-••••'; $('showHost').textContent = hidden ? 'Masquer' : 'Afficher';
+  });
   $('inviteBtn').addEventListener('click', () => { fillInvite(); $('inviteDlg').showModal(); });
   $('closeInv').addEventListener('click', () => $('inviteDlg').close());
   $('copyInv').addEventListener('click', () => {

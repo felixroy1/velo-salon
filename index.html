@@ -30,6 +30,8 @@
 .choice .row input { text-transform: uppercase; letter-spacing: .12em; flex: 1; }
 .choice .btn, .choice button { width: 100%; }
 .choice .row button { width: auto; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.reclaim { display: grid; gap: 8px; padding-top: 4px; }
 .steps { margin: 0; padding-left: 20px; color: var(--muted); line-height: 1.6; }
 </style>
 </head>
@@ -46,8 +48,17 @@
     <div class="choice" style="--c: var(--accent)">
       <h2>Animer une séance</h2>
       <p>Tu importes ta séance au format <strong>.zwo</strong> (dans TrainingPeaks : la séance → Exporter → ZWO), tu partages ton écran dans Meet et tu donnes le lien et le PIN aux athlètes.</p>
-      <a class="btn primary" id="hostBtn" href="hote.html?inviter">Ouvrir ma salle</a>
-      <button class="link" id="newRoom" hidden>Créer une nouvelle salle (nouveau code et PIN)</button>
+      <a class="btn primary" id="hostBtn" href="hote.html?inviter" hidden>Ouvrir ma salle</a>
+      <div class="two">
+        <a class="btn" id="newRoom" href="hote.html?nouvelle">Créer une nouvelle salle</a>
+        <button id="reclaimBtn" type="button" aria-expanded="false">Reprendre une salle existante</button>
+      </div>
+      <form id="reclaimForm" class="reclaim" hidden>
+        <label class="field"><span>Code hôte</span>
+          <span class="row"><input type="text" id="hostCode" maxlength="9" placeholder="XXXX-XXXX" autocomplete="off" required><button class="primary" type="submit">Reprendre</button></span>
+        </label>
+        <span class="hint">Le code hôte est affiché dans la fenêtre « Inviter les athlètes » et dans le tableau des watts de ta salle. Code perdu ? Crée une nouvelle salle.</span>
+      </form>
     </div>
     <div class="choice" style="--c: var(--brand2)">
       <h2>Rejoindre une séance</h2>
@@ -71,11 +82,18 @@
   try { saved = JSON.parse(localStorage.getItem('room')); last = localStorage.getItem('lastCode') || ''; } catch (e) { /* stockage indisponible */ }
   const host = document.getElementById('hostBtn');
   host.href = 'hote.html?inviter' + test;
-  if (saved && saved.code) {
-    host.textContent = `Ouvrir ma salle ${saved.code}`;
-    const n = document.getElementById('newRoom'); n.hidden = false;
-    n.addEventListener('click', () => { location.href = 'hote.html?nouvelle' + test; });
-  } else host.textContent = 'Créer ma salle';
+  document.getElementById('newRoom').href = 'hote.html?nouvelle' + test;
+  if (saved && saved.code) { host.hidden = false; host.textContent = `Ouvrir ma salle ${saved.code}`; }
+  const rb = document.getElementById('reclaimBtn'), rf = document.getElementById('reclaimForm');
+  rb.addEventListener('click', () => {
+    rf.hidden = !rf.hidden; rb.setAttribute('aria-expanded', String(!rf.hidden));
+    if (!rf.hidden) document.getElementById('hostCode').focus();
+  });
+  rf.addEventListener('submit', (e) => {
+    e.preventDefault();
+    try { sessionStorage.setItem('reprendre', document.getElementById('hostCode').value.trim()); } catch (x) { /* ignoré */ }
+    location.href = 'hote.html' + (test ? '?test' : '');
+  });
   const code = document.getElementById('code'); code.value = last;
   document.getElementById('joinForm').addEventListener('submit', (e) => {
     e.preventDefault();

@@ -17,6 +17,13 @@
   const rand = (n, chars) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => chars[x % chars.length]).join('');
   const newCode = () => rand(5, ALPHA);
   const newPin = () => rand(4, '0123456789');
+  // Code hôte secret (ex. K7QM-2PXA) : permet de reprendre la salle depuis un autre appareil
+  const normHostCode = (c) => { const x = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return x.length === 8 ? `${x.slice(0, 4)}-${x.slice(4)}` : x; };
+  const newHostCode = () => normHostCode(rand(8, ALPHA));
+  async function hostLinkId(hostCode) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`velo-salon-hote|${normHostCode(hostCode)}`));
+    return Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 32);
+  }
 
   // ---------- Firebase
   function FirebaseNet() { this.offset = 0; this.uid = null; this.TS = null; }
@@ -71,7 +78,11 @@
   const resolveTS = (v) => JSON.parse(JSON.stringify(v ?? null), (k, x) => (x && x['.sv'] === 'timestamp' ? Date.now() : x));
   MockNet.prototype._emit = function () { this.subs.forEach((s) => s.cb(this._read(s.p))); };
   MockNet.prototype.get = async function (p) { return this._read(p); };
-  MockNet.prototype.set = async function (p, v) { v = resolveTS(v); this._apply(p, v); this.bc.postMessage({ op: 'set', path: p, value: v }); this._emit(); };
+  MockNet.prototype.set = async function (p, v) {
+    // imite la règle Firebase : une demande de reprise n'est acceptée qu'avec le bon code hôte
+    const m = p.match(/^rooms\/([^/]+)\/claims\//);
+    if (m && v !== null && v !== this._read(`rooms/${m[1]}/secret/hostCode`)) throw new Error('PERMISSION_DENIED');
+    v = resolveTS(v); this._apply(p, v); this.bc.postMessage({ op: 'set', path: p, value: v }); this._emit(); };
   MockNet.prototype.update = async function (p, v) { for (const k of Object.keys(v)) await this.set(`${p}/${k}`, v[k]); };
   MockNet.prototype.remove = function (p) { return this.set(p, null); };
   MockNet.prototype.on = function (p, cb) { const s = { p, cb }; this.subs.push(s); cb(this._read(p)); return () => { this.subs = this.subs.filter((x) => x !== s); }; };
@@ -81,6 +92,7 @@
   const net = TEST ? new MockNet() : new FirebaseNet();
   net.TEST = TEST;
   net.roomKey = roomKey; net.newCode = newCode; net.newPin = newPin;
+  net.newHostCode = newHostCode; net.normHostCode = normHostCode; net.hostLinkId = hostLinkId;
   net.room = (key) => `rooms/${key}`;
   root.Net = net;
 })(window);
