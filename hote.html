@@ -137,7 +137,8 @@
     <div class="row"><span class="label">Code hôte · secret, pour reprendre la salle sur un autre appareil</span>
       <span><span class="val" id="invHost">••••-••••</span> <button class="link" id="showHost">Afficher</button></span></div>
     <div class="btns">
-      <button class="primary" id="copyInv">Copier l'invitation</button>
+      <button class="primary" id="copyInv">Copier le lien</button>
+      <button id="copyPin">Copier le PIN</button>
       <button id="newPin">Changer le PIN</button>
       <button id="newRoom">Nouvelle salle</button>
       <button id="closeInv">Fermer</button>
@@ -377,14 +378,15 @@
   });
   $('inviteBtn').addEventListener('click', () => { fillInvite(); $('inviteDlg').showModal(); });
   $('closeInv').addEventListener('click', () => $('inviteDlg').close());
-  $('copyInv').addEventListener('click', () => {
-    const txt = `Séance vélo en groupe : ouvre ${inviteLink()} (Chrome, ou l'appli Bluefy sur iPhone/iPad). PIN : ${room.pin}`;
-    const done = () => { $('invMsg').textContent = 'Invitation copiée. Colle-la dans le chat Meet.'; };
+  function copy(txt, el, what) {
+    const done = () => { $('invMsg').textContent = `${what} copié. Colle-le dans le chat Meet.`; };
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(done, () => {
-      const sel = getSelection(); const rg = document.createRange(); rg.selectNodeContents($('invLink')); sel.removeAllRanges(); sel.addRange(rg);
-      $('invMsg').textContent = 'Copie automatique impossible : le lien est sélectionné, faites Ctrl+C.';
+      const sel = getSelection(); const rg = document.createRange(); rg.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(rg);
+      $('invMsg').textContent = `Copie automatique impossible : le ${what.toLowerCase()} est sélectionné, faites Ctrl+C.`;
     });
-  });
+  }
+  $('copyInv').addEventListener('click', () => copy(inviteLink(), $('invLink'), 'Lien'));
+  $('copyPin').addEventListener('click', () => copy(room.pin, $('invPin'), 'PIN'));
   $('newPin').addEventListener('click', async () => {
     try { await openRoom({ code: room.code, pin: Net.newPin() }); fillInvite(); $('invMsg').textContent = 'Nouveau PIN créé. Renvoyez l’invitation.'; }
     catch (e) { $('invMsg').textContent = 'Le PIN n’a pas pu être changé : ' + e.message; }
