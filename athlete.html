@@ -112,6 +112,7 @@ form { display: grid; gap: 14px; }
       <button class="primary" id="connectBtn">Connecter mon home trainer</button>
       <div id="connectMsg" hidden></div>
       <div class="actions">
+        <button class="link" id="allBtn">Mon home trainer n'apparaît pas dans la liste</button>
         <button class="link" id="simBtn">Tester sans vélo (simulateur)</button>
         <button class="link" id="skipBtn">Continuer sans connexion</button>
         <button class="link" id="backMode">Changer de mode</button>
@@ -121,7 +122,7 @@ form { display: grid; gap: 14px; }
 
   <!-- 4. Séance -->
   <section class="screen" id="sRide" hidden>
-    <div class="panel status" id="statusBar"><span class="dot" id="dot"></span><span id="statusTxt"></span><span style="flex:1"></span><button class="link" id="reconnect" hidden>Reconnecter</button></div>
+    <div class="panel status" id="statusBar"><span class="dot" id="dot"></span><span id="statusTxt"></span><span style="flex:1"></span><button id="tDisc" hidden>Déconnecter le home trainer</button><button class="primary" id="tRecon" hidden>Reconnecter le home trainer</button></div>
 
     <!-- Mode lecture seule -->
     <div id="readView" class="screen" hidden>
@@ -187,7 +188,8 @@ form { display: grid; gap: 14px; }
   let me = store.json('athlete') || {};           // { name, ftp, mode, intensity }
   let room = null, sess = null, W = null, unsubSess = null;
   let mode = me.mode || null;                     // 'read' | 'erg'
-  let trainer = null, connecting = false, skipped = false;
+  let trainer = null, connecting = false, skipped = false, manualOff = false;
+  const lowW = () => Math.round((me.ftp || 150) * 0.4);
   let intensity = me.intensity || 1;
   let lastTarget = null, lastSentAt = 0;
   const countdown = UI.makeCountdown($('count'), $('countNum'));
@@ -264,7 +266,7 @@ form { display: grid; gap: 14px; }
     }
     saveMe(); updateWho();
     const needNew = !trainer || !trainer.connected || (mode === 'erg' && !trainer.canErg) || (mode === 'read' && trainer.canErg && !(trainer instanceof SimTrainer));
-    if (needNew) { if (trainer) trainer.disconnect(); trainer = null; goConnect(); } else goRide();
+    if (needNew) { if (trainer) trainer.disconnect(lowW()); trainer = null; goConnect(); } else goRide();
   });
 
   // ---------- 3. Connexion
@@ -284,14 +286,14 @@ form { display: grid; gap: 14px; }
     const el = $('connectMsg'); el.hidden = false;
     el.innerHTML = `<div class="notice ${kind}" style="display:grid; gap:10px"><span>${html}</span>${buttons ? `<div class="actions">${buttons}</div>` : ''}</div>`;
   }
-  async function connect(sim) {
+  async function connect(sim, all) {
     if (connecting) return; connecting = true;
     UI.unlockAudio();
     const t = sim ? new SimTrainer() : new Trainer();
     $('connectBtn').disabled = true; $('connectBtn').textContent = 'Connexion…'; $('connectMsg').hidden = true;
     try {
-      await t.connect(mode);
-      trainer = t; skipped = false;
+      await t.connect(mode, all);
+      trainer = t; skipped = false; manualOff = false;
       t.onDisconnect = () => { render(); };
       goRide();
     } catch (e) {
@@ -307,8 +309,10 @@ form { display: grid; gap: 14px; }
         mode === 'read' ? '<button id="toErg">Passer en mode Sans appli</button>' : '');
     } else if (k === 'noerg') {
       msg('error', `<strong>Ce home trainer ne peut pas être piloté par la page.</strong> ${escapeHtml(e.message)}`, '<button id="retry">Réessayer</button><button id="toRead">Utiliser plutôt mon appli</button>');
+    } else if (k === 'read') {
+      msg('error', `<strong>Connecté, mais impossible de lire la puissance.</strong> As-tu bien choisi ton home trainer dans la liste ? <span class="hint">(${escapeHtml(e.message)})</span>`, '<button id="retry">Réessayer</button>');
     } else if (mode === 'read') {
-      msg('error', '<strong>Impossible de lire ton home trainer.</strong> Il n’accepte sûrement qu’une seule connexion Bluetooth, déjà prise par ton appli. Solutions : connecter ton appli en <strong>ANT+</strong>, ou passer en mode <em>Sans appli</em>.', '<button id="retry">Réessayer</button><button id="toErg">Passer en mode Sans appli</button>');
+      msg('error', `<strong>Impossible de lire ton home trainer.</strong> Il n’accepte sûrement qu’une seule connexion Bluetooth, déjà prise par ton appli. Solutions : connecter ton appli en <strong>ANT+</strong>, ou passer en mode <em>Sans appli</em>. <span class="hint">(${escapeHtml(e.message)})</span>`, '<button id="retry">Réessayer</button><button id="toErg">Passer en mode Sans appli</button>');
     } else {
       msg('error', `<strong>Connexion impossible.</strong> Vérifie que le home trainer est allumé et qu’aucune autre appli n’y est connectée, puis réessaie. <span class="hint">(${escapeHtml(e.message)})</span>`, '<button id="retry">Réessayer</button>');
     }
@@ -318,6 +322,7 @@ form { display: grid; gap: 14px; }
   }
   $('connectBtn').addEventListener('click', () => connect(false));
   $('simBtn').addEventListener('click', () => connect(true));
+  $('allBtn').addEventListener('click', () => connect(false, true));
   $('skipBtn').addEventListener('click', () => { skipped = true; goRide(); });
   $('backMode').addEventListener('click', goMode);
 
@@ -332,10 +337,21 @@ form { display: grid; gap: 14px; }
     window.__wantAwake = true; UI.keepAwake();
     lastTarget = null; syncIntensity(); syncSound(); render();
   }
-  $('reconnect').addEventListener('click', () => { if (trainer instanceof SimTrainer) connect(true); else goConnect(); });
+  $('tDisc').addEventListener('click', async () => {
+    if (!trainer) return;
+    manualOff = true; $('tDisc').disabled = true;
+    await trainer.disconnect(lowW()); $('tDisc').disabled = false; render();
+  });
+  $('tRecon').addEventListener('click', async () => {
+    if (!trainer) { goConnect(); return; }
+    $('tRecon').disabled = true; $('tRecon').textContent = 'Reconnexion…';
+    try { await trainer.reconnect(mode); manualOff = false; lastTarget = null; }
+    catch (e) { goConnect(); handleConnectError(e); }
+    finally { $('tRecon').disabled = false; $('tRecon').textContent = 'Reconnecter le home trainer'; render(); }
+  });
   $('changeMode').addEventListener('click', goMode);
   $('leave').addEventListener('click', () => {
-    if (trainer) { if (trainer.canErg) trainer.setTarget(Math.round((me.ftp || 150) * 0.4)); setTimeout(() => trainer && trainer.disconnect(), 300); }
+    if (trainer) trainer.disconnect(lowW());
     if (room) Net.remove(riderPath());
     room = null; trainer = null; if (unsubSess) unsubSess(); updateWho(); show('sJoin');
   });
@@ -346,8 +362,8 @@ form { display: grid; gap: 14px; }
   $('soundBtn').addEventListener('click', () => { UI.sound.on = !UI.sound.on; syncSound(); });
 
   function trainerState() {
-    if (!trainer) return skipped ? 'waiting' : 'waiting';
-    if (!trainer.connected) return 'lost';
+    if (!trainer) return 'waiting';
+    if (!trainer.connected) return manualOff ? 'off' : 'lost';
     if (!trainer._lastAt || Date.now() - trainer._lastAt > 5000) return 'nodata';
     return 'ok';
   }
@@ -357,12 +373,15 @@ form { display: grid; gap: 14px; }
     const now = Net.now();
     countdown(sess, now);
     const st = trainerState();
-    const dot = $('dot'); dot.className = 'dot ' + ({ ok: 'ok', lost: 'bad', nodata: 'warn', waiting: '' }[st]);
+    const dot = $('dot'); dot.className = 'dot ' + ({ ok: 'ok', lost: 'bad', nodata: 'warn', waiting: '', off: '' }[st]);
     $('statusTxt').textContent = {
       ok: `Connecté à ${trainer && trainer.name} · ${mode === 'erg' ? 'la page règle ta résistance' : 'tes watts sont envoyés à l’hôte'}`,
       lost: 'Home trainer déconnecté', nodata: 'Connecté, en attente de données… (pédale un coup)', waiting: 'Home trainer non connecté',
+      off: 'Home trainer déconnecté (tu peux le reconnecter quand tu veux)',
     }[st];
-    $('reconnect').hidden = st === 'ok' || st === 'nodata';
+    $('tDisc').hidden = !(st === 'ok' || st === 'nodata');
+    $('tRecon').hidden = !$('tDisc').hidden;
+    if (!$('tRecon').disabled) $('tRecon').textContent = trainer ? 'Reconnecter le home trainer' : 'Connecter un home trainer';
     const pw = st === 'ok' ? trainer.power : null, cad = st === 'ok' ? trainer.cad : null;
 
     // séance
@@ -442,6 +461,10 @@ form { display: grid; gap: 14px; }
     }).catch(() => {});
   }, 1000);
   setInterval(render, 200);
+  addEventListener('pagehide', () => {
+    if (trainer) trainer.disconnect(lowW());
+    if (room) Net.remove(riderPath());
+  });
 
   // reprendre automatiquement si on revient sur la page avec un code et un PIN connus
   if ($('fCode').value && $('fPin').value && $('fName').value && qs.get('salle')) {

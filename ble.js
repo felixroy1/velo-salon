@@ -4,7 +4,10 @@
    En mode lecture, on n'écrit JAMAIS sur le home trainer : l'appli (Zwift…) garde le contrôle. */
 (function (root) {
   'use strict';
-  const FTMS = 0x1826, IBD = 0x2ad2, CP = 0x2ad9, CPS = 0x1818, CPM = 0x2a63;
+  // UUID complets (mieux acceptés que les nombres courts par certains navigateurs, dont Bluefy sur iPad)
+  const u = (n) => `0000${n.toString(16)}-0000-1000-8000-00805f9b34fb`;
+  const FTMS = u(0x1826), IBD = u(0x2ad2), CP = u(0x2ad9), CPS = u(0x1818), CPM = u(0x2a63);
+  const describe = (e) => (e ? `${e.name && e.name !== 'Error' ? e.name + ' : ' : ''}${e.message || e}` : 'erreur inconnue');
 
   class TrainerError extends Error { constructor(kind, msg) { super(msg); this.kind = kind; } }
 
@@ -15,20 +18,36 @@
   }
   Trainer.supported = () => !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
 
-  Trainer.prototype.connect = async function (mode) {
+  // all = true : afficher tous les appareils Bluetooth (si le home trainer n'apparaît pas avec le filtre)
+  Trainer.prototype.connect = async function (mode, all) {
     if (!Trainer.supported()) throw new TrainerError('unsupported', 'Bluetooth non disponible dans ce navigateur.');
     let dev;
     try {
-      dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [FTMS] }, { services: [CPS] }], optionalServices: [FTMS, CPS] });
+      dev = await navigator.bluetooth.requestDevice(all
+        ? { acceptAllDevices: true, optionalServices: [FTMS, CPS] }
+        : { filters: [{ services: [FTMS] }, { services: [CPS] }], optionalServices: [FTMS, CPS] });
     } catch (e) {
       if (e && e.name === 'NotFoundError') throw new TrainerError('cancel', 'Aucun appareil choisi.');
-      throw new TrainerError('connect', e.message || String(e));
+      throw new TrainerError('connect', describe(e));
     }
     this.dev = dev; this.name = dev.name || 'Home trainer';
-    dev.addEventListener('gattserverdisconnected', () => { this.connected = false; this.onDisconnect(); });
+    dev.addEventListener('gattserverdisconnected', () => {
+      this.connected = false; this.canErg = false; this._samples = []; this.power = null; this.cad = null; this.onDisconnect();
+    });
+    return this._setup(mode);
+  };
+
+  // Reconnexion au même appareil, sans repasser par la liste
+  Trainer.prototype.reconnect = function (mode) {
+    if (!this.dev) return Promise.reject(new TrainerError('connect', 'Aucun home trainer mémorisé.'));
+    return this._setup(mode);
+  };
+
+  Trainer.prototype._setup = async function (mode) {
+    const dev = this.dev; this._reading = null; this.canErg = false; this._crank = null;
     let server;
-    try { server = await withTimeout(dev.gatt.connect(), 12000); }
-    catch (e) { throw new TrainerError('connect', e.message || String(e)); }
+    try { server = await withTimeout(dev.gatt.connect(), 15000); }
+    catch (e) { throw new TrainerError('connect', describe(e)); }
     let ftms = null, cps = null;
     try { ftms = await server.getPrimaryService(FTMS); } catch (e) { /* absent */ }
     try { cps = await server.getPrimaryService(CPS); } catch (e) { /* absent */ }
@@ -36,25 +55,25 @@
       if (ftms) {
         try {
           const ch = await ftms.getCharacteristic(IBD);
-          ch.addEventListener('characteristicvaluechanged', (ev) => this._ibd(ev.target.value));
+          ch.oncharacteristicvaluechanged = (ev) => this._ibd(ev.target.value);
           await ch.startNotifications(); this._reading = 'ftms';
         } catch (e) { if (!cps) throw e; }
       }
       if (!this._reading && cps) {
         const ch = await cps.getCharacteristic(CPM);
-        ch.addEventListener('characteristicvaluechanged', (ev) => this._cpm(ev.target.value));
+        ch.oncharacteristicvaluechanged = (ev) => this._cpm(ev.target.value);
         await ch.startNotifications(); this._reading = 'cps';
       }
-      if (!this._reading) throw new Error('Aucune donnée de puissance disponible.');
+      if (!this._reading) throw new Error('Cet appareil ne fournit pas de puissance (ce n’est peut-être pas un home trainer).');
     } catch (e) {
       try { dev.gatt.disconnect(); } catch (x) { /* ignoré */ }
-      throw new TrainerError('read', e.message || String(e));
+      throw new TrainerError('read', describe(e));
     }
     if (mode === 'erg') {
       if (!ftms) { dev.gatt.disconnect(); throw new TrainerError('noerg', 'Ce home trainer ne peut pas être piloté (FTMS absent).'); }
       try {
         this._cp = await ftms.getCharacteristic(CP);
-        this._cp.addEventListener('characteristicvaluechanged', () => {});
+        this._cp.oncharacteristicvaluechanged = () => {};
         await this._cp.startNotifications();
         await this._write([0x00]); // demander le contrôle
         try { await this._write([0x07]); } catch (e) { /* « démarrer » est facultatif */ }
@@ -80,7 +99,12 @@
     w = Math.max(0, Math.min(2000, Math.round(w)));
     return this._write([0x05, w & 0xff, (w >> 8) & 0xff]).catch(() => {});
   };
-  Trainer.prototype.disconnect = function () { try { this.dev && this.dev.gatt.disconnect(); } catch (e) { /* ignoré */ } };
+  // lowW : en mode ERG, consigne basse envoyée juste avant de se déconnecter
+  Trainer.prototype.disconnect = async function (lowW) {
+    if (this.canErg && this.connected && lowW) { try { await Promise.race([this.setTarget(lowW), new Promise((r) => setTimeout(r, 400))]); } catch (e) { /* ignoré */ } }
+    try { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) { /* ignoré */ }
+    this.connected = false; this.canErg = false;
+  };
 
   Trainer.prototype._push = function (power, cad) {
     const now = Date.now();
@@ -139,7 +163,8 @@
     return this;
   };
   SimTrainer.prototype.setTarget = function (w) { this.target = w; return Promise.resolve(); };
-  SimTrainer.prototype.disconnect = function () { clearInterval(this._timer); this.connected = false; this.onDisconnect(); };
+  SimTrainer.prototype.disconnect = async function () { clearInterval(this._timer); this.connected = false; this.canErg = false; this.power = null; this.cad = null; this._samples = []; this.onDisconnect(); };
+  SimTrainer.prototype.reconnect = function (mode) { return this.connect(mode); };
 
   root.Trainer = Trainer; root.SimTrainer = SimTrainer; root.TrainerError = TrainerError;
 })(window);
