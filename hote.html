@@ -10,7 +10,9 @@
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="logo-marine.png">
 <style>
-.app { display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 14px; min-height: 100%; max-width: 1600px; margin: 0 auto; }
+.app { display: flex; flex-direction: column; gap: 14px; min-height: 100%; max-width: 1600px; margin: 0 auto; }
+.app > div:empty { display: none; }
+.main { flex: 1; }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
 .ident { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }
 .wname { font-family: var(--display); font-size: clamp(26px, 3vw, 36px); line-height: 1; }
@@ -42,6 +44,10 @@
 .profile { padding: 12px 14px 8px; }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; font-size: 18px; padding: 8px 4px 0; }
 .foot b { font-family: var(--display); font-size: 26px; font-weight: 700; margin-left: 6px; }
+.empty { display: grid; justify-items: center; text-align: center; gap: 14px; padding: clamp(28px, 7vh, 72px) 22px; }
+.empty p { margin: 0; color: var(--muted); max-width: 52ch; line-height: 1.5; font-size: 17px; }
+.empty .big-ic { width: 56px; height: 56px; color: var(--brand2); }
+.empty h2 { font-size: clamp(28px, 4vw, 40px); }
 .drop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--overlay); border: 4px dashed var(--accent); font: 700 40px var(--display); }
 
 .invite { display: grid; gap: 14px; }
@@ -92,7 +98,15 @@
   <div id="netNotice"></div>
   <div id="notices"></div>
 
-  <section class="main">
+  <section class="panel empty" id="emptyState">
+    <svg class="icon big-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+    <h2>Importe la séance du jour</h2>
+    <p>Fichier <strong>.zwo</strong> : dans TrainingPeaks, ouvre la séance → <em>Exporter</em> → <em>ZWO</em>. Tu peux aussi glisser le fichier n'importe où sur cette page.</p>
+    <label class="btn primary">Choisir le fichier .zwo<input type="file" id="file2" accept=".zwo,.erg,.mrc,.fit"></label>
+    <p class="hint">Les athlètes déjà connectés verront la séance apparaître dès qu'elle sera importée.</p>
+  </section>
+
+  <section class="main" id="mainSec" hidden>
     <div class="panel now" id="nowPanel">
       <div class="nowhead"><span class="label" id="nowLabel">Premier intervalle</span><span class="label" id="nowIdx"></span></div>
       <div class="nowbody">
@@ -105,7 +119,7 @@
     <div class="panel next"><span class="label">À suivre</span><ol id="nextList"></ol></div>
   </section>
 
-  <section class="panel profile">
+  <section class="panel profile" id="profileSec" hidden>
     <div class="chartwrap"><canvas id="chart" aria-label="Profil de la séance en pourcentage de FTP"></canvas></div>
     <div class="foot">
       <span>Écoulé<b id="elapsed">0:00</b></span>
@@ -135,25 +149,6 @@
 <div class="count" id="count" hidden><div id="countNum">3</div></div>
 <div class="drop" id="drop" hidden>Déposez le fichier de séance ici</div>
 
-<script type="text/plain" id="sample">
-<workout_file><name>Quality Ride</name><sportType>bike</sportType><workout>
-<Warmup Duration="900" PowerHigh="0.55" PowerLow="0.35"/>
-<SteadyState Duration="90" Power="0.73"/><SteadyState Duration="90" Power="0.78"/><SteadyState Duration="90" Power="0.83"/><SteadyState Duration="90" Power="0.88"/>
-<SteadyState Duration="180" Power="0.55"/>
-<IntervalsT Repeat="6" OnDuration="30" OnPower="1.03" OffDuration="30" OffPower="0.55"/>
-<SteadyState Duration="240" Power="0.55"/>
-<SteadyState Duration="90" Power="0.73"/><SteadyState Duration="90" Power="0.78"/><SteadyState Duration="90" Power="0.83"/><SteadyState Duration="90" Power="0.88"/>
-<SteadyState Duration="180" Power="0.55"/>
-<IntervalsT Repeat="6" OnDuration="30" OnPower="1.03" OffDuration="30" OffPower="0.55"/>
-<SteadyState Duration="240" Power="0.55"/>
-<SteadyState Duration="90" Power="0.73"/><SteadyState Duration="90" Power="0.78"/><SteadyState Duration="90" Power="0.83"/><SteadyState Duration="90" Power="0.88"/>
-<SteadyState Duration="180" Power="0.55"/>
-<IntervalsT Repeat="6" OnDuration="30" OnPower="1.03" OffDuration="30" OffPower="0.55"/>
-<SteadyState Duration="180" Power="0.55"/>
-<SteadyState Duration="600" Power="0.83" Cadence="85"/>
-<Cooldown Duration="540" PowerHigh="0.35" PowerLow="0.55"/>
-</workout></workout_file>
-</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -191,6 +186,7 @@
   // ---------- Séance
   function load(w, sample) {
     raw = w; isSample = !!sample;
+    $('emptyState').hidden = true; $('mainSec').hidden = false; $('profileSec').hidden = false;
     if (raw.unit === 'W' && raw.refFtp) { refFtp = raw.refFtp; store.set('refFtp', refFtp); }
     W = UI.toPctWorkout(raw, refFtp);
     sess = { state: 'idle', startAt: 0, pausedElapsed: 0 };
@@ -254,7 +250,7 @@
   function disarm() { clearTimeout(resetArmed); resetArmed = null; $('resetBtn').textContent = 'Recommencer'; $('resetBtn').classList.remove('warn'); }
   function updateButtons() {
     const counting = UI.countdownOf(sess, Net.now()) > 0;
-    const b = $('startBtn'); b.disabled = counting;
+    const b = $('startBtn'); b.disabled = counting || !W;
     b.textContent = counting ? 'Départ…' : { idle: 'Démarrer (3, 2, 1)', running: 'Pause', paused: 'Reprendre', done: 'Relancer' }[sess.state];
     $('resetBtn').disabled = sess.state === 'idle';
     const lock = !canChange(); $('importBtn').style.opacity = lock ? 0.45 : 1; $('file').disabled = lock;
@@ -417,7 +413,9 @@
   addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; $('drop').hidden = true; const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
 
   syncSound();
-  load(Workout.parseWorkout('Quality Ride.zwo', $('sample').textContent), true);
+  $('wname').textContent = 'Aucune séance';
+  $('file2').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) loadFile(f); e.target.value = ''; });
+  updateButtons();
   setInterval(render, 100);
   startNet();
 })();
