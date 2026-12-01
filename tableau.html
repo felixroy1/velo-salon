@@ -60,7 +60,7 @@
     const r = store.json('room');
     try {
       await Net.init();
-      if (!r) throw new Error('Aucune salle trouvée. Ouvrez d’abord l’écran de l’hôte dans ce navigateur.');
+      if (!r) throw new Error('Aucune salle trouvée. Ouvrez d’abord l’écran de l’hôte (Accueil → Animer une séance) dans ce navigateur.');
       const key = await Net.roomKey(r.code, r.pin);
       const meta = await Net.get(Net.room(key) + '/meta');
       if (!meta || meta.host !== Net.uid) throw new Error('Ce tableau doit être ouvert dans le même navigateur que l’écran de l’hôte.');

@@ -3,375 +3,81 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Vélo Salon · Hôte</title>
+<title>Vélo Salon</title>
+<script>
+  // Lien d'invitation (…/?salle=CODE) : aller directement au formulaire pour rejoindre
+  if (new URLSearchParams(location.search).has('salle')) location.replace('athlete.html' + location.search);
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 <style>
-.app { display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 14px; min-height: 100%; max-width: 1600px; margin: 0 auto; }
-.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
-.ident { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }
-.wname { font-size: clamp(24px, 3vw, 34px); line-height: 1; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.roombar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.roombar .code { font: 700 20px var(--display); letter-spacing: .1em; }
-.roombar .sp { flex: 1; }
-
-.main { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; min-height: 0; }
-.now { display: grid; grid-template-rows: auto 1fr auto; gap: 8px; position: relative; overflow: hidden; }
-.now::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 10px; background: var(--zc, var(--line)); }
-.nowhead { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.nowbody { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 28px; }
-.pct { font-size: clamp(88px, 13vw, 210px); color: var(--zc, var(--fg)); }
-.pct small { font-size: .42em; margin-left: .06em; }
-.remain { font-size: clamp(64px, 9vw, 150px); text-align: right; }
-.remain.hot { color: var(--z6); animation: pulse 1s steps(2) infinite; }
-.sub { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 18px; color: var(--muted); }
-.state { position: absolute; top: 14px; right: 18px; font: 700 15px var(--display); letter-spacing: .12em; text-transform: uppercase; padding: 4px 10px; border-radius: 6px; background: var(--z4); color: #1a1a1a; }
-
-.next ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
-.next li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
-.next li .sw { width: 12px; align-self: stretch; border-radius: 4px; background: var(--zc); }
-.next li .n { font-family: var(--display); font-weight: 700; font-size: 30px; line-height: 1; }
-.next li .d { font-size: 14px; color: var(--muted); margin-top: 2px; }
-.next li .t { font-family: var(--display); font-weight: 600; font-size: 24px; }
-.next li:first-child { outline: 2px solid var(--zc); outline-offset: -2px; }
-
-.profile { padding: 12px 14px 8px; }
-.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; font-size: 18px; padding: 8px 4px 0; }
-.foot b { font-family: var(--display); font-size: 26px; font-weight: 700; margin-left: 6px; }
-.drop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--overlay); border: 4px dashed var(--accent); font: 700 40px var(--display); }
-
-.invite { display: grid; gap: 14px; }
-.invite .row { display: grid; gap: 4px; }
-.invite .val { font: 700 22px var(--display); letter-spacing: .04em; word-break: break-all; }
-.invite .pin { font-size: 40px; letter-spacing: .3em; }
-.invite .btns { display: flex; flex-wrap: wrap; gap: 8px; }
-
-@media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr); } .remain { text-align: left; } }
-@media (prefers-reduced-motion: reduce) { .remain.hot { animation: none; } }
+.app { max-width: 980px; margin: 0 auto; display: grid; gap: 28px; padding-top: clamp(8px, 5vh, 56px); }
+.hero { display: grid; gap: 10px; }
+.hero h1 { font-size: clamp(44px, 9vw, 84px); line-height: .95; }
+.hero p { margin: 0; color: var(--muted); font-size: clamp(17px, 2.2vw, 20px); line-height: 1.45; max-width: 60ch; }
+.apps { display: flex; flex-wrap: wrap; gap: 6px; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.choice { display: grid; gap: 14px; align-content: start; padding: 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); position: relative; overflow: hidden; }
+.choice::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 6px; background: var(--c); }
+.choice h2 { font-size: 34px; }
+.choice p { margin: 0; color: var(--muted); line-height: 1.45; }
+.choice .row { display: flex; gap: 8px; }
+.choice .row input { text-transform: uppercase; letter-spacing: .12em; flex: 1; }
+.choice .btn, .choice button { width: 100%; }
+.choice .row button { width: auto; }
+.steps { margin: 0; padding-left: 20px; color: var(--muted); line-height: 1.6; }
 </style>
 </head>
 <body>
 <div class="app">
-  <header class="top">
-    <div class="ident">
-      <span class="brand">Vélo Salon</span>
-      <h1 class="wname" id="wname">Séance</h1>
-      <div class="chips" id="chips"></div>
-    </div>
-    <div class="actions">
-      <label class="btn" id="importBtn" title="Fichiers .zwo, .erg, .mrc ou .fit">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-        Importer une séance
-        <input type="file" id="file" accept=".zwo,.erg,.mrc,.fit">
-      </label>
-      <button id="soundBtn" aria-pressed="true" title="Bips de fin d'intervalle">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path id="waves" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
-        <span id="soundTxt">Son activé</span>
-      </button>
-      <button id="fsBtn" title="Plein écran">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
-        Plein écran
-      </button>
-      <button id="resetBtn" disabled>Recommencer</button>
-      <button id="startBtn" class="primary">Démarrer (3, 2, 1)</button>
-    </div>
+  <header class="hero">
+    <span class="brand">Vélo Salon</span>
+    <h1>Rouler ensemble, chacun chez soi</h1>
+    <p>Une séance de home trainer en groupe pendant un appel Google Meet : même décompte, mêmes intervalles, peu importe l'appli de chacun.</p>
+    <div class="apps"><span class="chip">Zwift</span><span class="chip">MyWhoosh</span><span class="chip">Rouvy</span><span class="chip">TrainingPeaks Virtual</span><span class="chip">ou aucune appli</span></div>
   </header>
 
-  <div class="roombar">
-    <span class="label">Salle</span><span class="code" id="roomCode">…</span>
-    <span class="chip" id="ridersChip">Connexion…</span>
-    <span class="sp"></span>
-    <button id="inviteBtn" disabled>Inviter les athlètes</button>
-    <a class="btn" id="boardLink" href="tableau.html" target="_blank" rel="noopener">Tableau des watts ↗</a>
-  </div>
-
-  <div id="netNotice"></div>
-  <div id="notices"></div>
-
-  <section class="main">
-    <div class="panel now" id="nowPanel">
-      <div class="nowhead"><span class="label" id="nowLabel">Premier intervalle</span><span class="label" id="nowIdx"></span></div>
-      <div class="nowbody">
-        <div><div class="big pct" id="pct">–</div></div>
-        <div><div class="label" style="text-align:right" id="remainLabel">Durée</div><div class="big remain" id="remain">0:00</div></div>
-      </div>
-      <div style="display:grid; gap:10px"><div class="sub" id="sub"></div><div class="ibar"><div id="ibar"></div></div></div>
-      <span class="state" id="stateTag" hidden>En pause</span>
+  <section class="choices">
+    <div class="choice" style="--c: var(--accent)">
+      <h2>Animer une séance</h2>
+      <p>Tu choisis la séance (.zwo, .erg, .mrc ou .fit), tu partages ton écran dans Meet et tu donnes le lien et le PIN aux athlètes.</p>
+      <a class="btn primary" id="hostBtn" href="hote.html?inviter">Ouvrir ma salle</a>
+      <button class="link" id="newRoom" hidden>Créer une nouvelle salle (nouveau code et PIN)</button>
     </div>
-    <div class="panel next"><span class="label">À suivre</span><ol id="nextList"></ol></div>
-  </section>
-
-  <section class="panel profile">
-    <div class="chartwrap"><canvas id="chart" aria-label="Profil de la séance en pourcentage de FTP"></canvas></div>
-    <div class="foot">
-      <span>Écoulé<b id="elapsed">0:00</b></span>
-      <span class="hint">Dans Meet : Présenter → <em>Un onglet</em> (cet onglet). Ouvrez le tableau des watts dans une autre fenêtre, il restera privé.</span>
-      <span>Restant<b id="left">0:00</b></span>
+    <div class="choice" style="--c: var(--z3)">
+      <h2>Rejoindre une séance</h2>
+      <p>Entre le code de la salle donné par l'hôte. Le PIN et ton prénom te seront demandés juste après.</p>
+      <form class="row" id="joinForm">
+        <input type="text" id="code" maxlength="8" placeholder="Code" aria-label="Code de la salle" required>
+        <button class="primary" type="submit">Rejoindre</button>
+      </form>
+      <ul class="steps">
+        <li>Ordinateur ou Android : Chrome ou Edge</li>
+        <li>iPhone ou iPad : appli gratuite Bluefy</li>
+      </ul>
     </div>
   </section>
 </div>
-
-<dialog id="inviteDlg">
-  <div class="invite">
-    <h2>Inviter les athlètes</h2>
-    <div class="row"><span class="label">Lien à coller dans le chat Meet</span><span class="val" id="invLink"></span></div>
-    <div class="row"><span class="label">PIN</span><span class="val pin" id="invPin"></span></div>
-    <div class="btns">
-      <button class="primary" id="copyInv">Copier l'invitation</button>
-      <button id="newPin">Changer le PIN</button>
-      <button id="closeInv">Fermer</button>
-    </div>
-    <p class="hint" id="invMsg">La salle et le PIN restent les mêmes d'une séance à l'autre. Changer le PIN déconnecte les athlètes déjà présents.</p>
-  </div>
-</dialog>
-
-<div class="count" id="count" hidden><div id="countNum">3</div></div>
-<div class="drop" id="drop" hidden>Déposez le fichier de séance ici</div>
-
-<script type="text/plain" id="sample">
-<workout_file><name>Quality Ride</name><sportType>bike</sportType><workout>
-<Warmup Duration="900" PowerHigh="0.55" PowerLow="0.35"/>
-<SteadyState Duration="90" Power="0.73"/><SteadyState Duration="90" Power="0.78"/><SteadyState Duration="90" Power="0.83"/><SteadyState Duration="90" Power="0.88"/>
-<SteadyState Duration="180" Power="0.55"/>
-<IntervalsT Repeat="6" OnDuration="30" OnPower="1.03" OffDuration="30" OffPower="0.55"/>
-<SteadyState Duration="240" Power="0.55"/>
-<SteadyState Duration="90" Power="0.73"/><SteadyState Duration="90" Power="0.78"/><SteadyState Duration="90" Power="0.83"/><SteadyState Duration="90" Power="0.88"/>
-<SteadyState Duration="180" Power="0.55"/>
-<IntervalsT Repeat="6" OnDuration="30" OnPower="1.03" OffDuration="30" OffPower="0.55"/>
-<SteadyState Duration="240" Power="0.55"/>
-<SteadyState Duration="90" Power="0.73"/><SteadyState Duration="90" Power="0.78"/><SteadyState Duration="90" Power="0.83"/><SteadyState Duration="90" Power="0.88"/>
-<SteadyState Duration="180" Power="0.55"/>
-<IntervalsT Repeat="6" OnDuration="30" OnPower="1.03" OffDuration="30" OffPower="0.55"/>
-<SteadyState Duration="180" Power="0.55"/>
-<SteadyState Duration="600" Power="0.83" Cadence="85"/>
-<Cooldown Duration="540" PowerHigh="0.35" PowerLow="0.55"/>
-</workout></workout_file>
-</script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js"></script>
-<script src="workout.js"></script>
-<script src="ui.js"></script>
-<script src="net.js"></script>
 <script>
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
-  const { store, zoneOf, zVar, segAvg, segLabel, r100, fmt, escapeHtml } = UI;
-  const testQS = Net.TEST ? '?test' : '';
-  $('boardLink').href = 'tableau.html' + testQS;
-
-  // ---------- État
-  let raw = null, W = null, isSample = false;          // raw = fichier lu, W = séance en % de FTP
-  let refFtp = Number(store.get('refFtp')) || 300;
-  let sess = { state: 'idle', startAt: 0, pausedElapsed: 0 };
-  let room = null, online = false, unsubRiders = null;
-  const profile = new UI.Profile($('chart'));
-  const countdown = UI.makeCountdown($('count'), $('countNum'));
-  const intervalBeeps = UI.makeIntervalBeeper();
-  const pctText = (s) => (s.p0 == null ? 'Libre' : s.p0 === s.p1 ? `${r100(s.p0)} %` : `${r100(s.p0)}→${r100(s.p1)} %`);
-  const sessPath = () => Net.room(room.key) + '/session';
-
-  // ---------- Publication vers les athlètes
-  function publish(full) {
-    if (!online || !room) return;
-    const p = full ? Net.set(sessPath(), Object.assign({}, sess, { workout: W }))
-                   : Net.update(sessPath(), { state: sess.state, startAt: sess.startAt, pausedElapsed: sess.pausedElapsed });
-    p.catch((e) => showNotice(`La salle n'a pas pu être mise à jour (${escapeHtml(e.message)}).`, true));
-  }
-
-  // ---------- Séance
-  function load(w, sample) {
-    raw = w; isSample = !!sample;
-    if (raw.unit === 'W' && raw.refFtp) { refFtp = raw.refFtp; store.set('refFtp', refFtp); }
-    W = UI.toPctWorkout(raw, refFtp);
-    sess = { state: 'idle', startAt: 0, pausedElapsed: 0 };
-    renderStatic(true); publish(true); updateButtons(); render();
-  }
-  async function loadFile(file) {
-    if (!canChange()) return;
-    try { load(Workout.parseWorkout(file.name, new Uint8Array(await file.arrayBuffer())), false); }
-    catch (e) { showNotice(`<strong>Impossible de lire « ${escapeHtml(file.name)} ».</strong> ${escapeHtml(e.message)}`, true); }
-  }
-  const canChange = () => sess.state === 'idle' || sess.state === 'done' || sess.state === 'paused';
-  function showNotice(html, isError) { $('notices').innerHTML = `<div class="notice${isError ? ' error' : ''}">${html}</div>`; }
-
-  function renderChips() {
-    const st = Workout.stats(raw, refFtp);
-    const chips = [fmt(W.total), `${W.segments.length} intervalles`];
-    if (st.IF) chips.push(`IF ${st.IF.toFixed(2).replace('.', ',')}`, `≈ ${Math.round(st.TSS)} TSS`);
-    $('chips').innerHTML = chips.map((c) => `<span class="chip">${c}</span>`).join('') + (isSample ? '<span class="chip ex">Fichier exemple</span>' : '');
-  }
-  function renderStatic(withNotice) {
-    $('wname').textContent = W.name;
-    renderChips();
-    if (withNotice) {
-      if (raw.unit === 'W' && !raw.refFtp) {
-        showNotice(`Ce fichier est en <strong>watts</strong>, pas en % de FTP. FTP utilisée pour le créer :
-          <input id="refFtp" type="number" min="80" max="600" value="${refFtp}" aria-label="FTP de référence en watts"> W
-          <span class="hint">Les % affichés en dépendent. La valeur est retenue pour vos prochains fichiers.</span>`);
-        $('refFtp').addEventListener('change', (e) => {
-          const v = Number(e.target.value);
-          if (v >= 80 && v <= 600) { refFtp = v; store.set('refFtp', v); W = UI.toPctWorkout(raw, refFtp); renderStatic(false); publish(true); render(); }
-        });
-      } else $('notices').innerHTML = '';
-    }
-    profile.set(W);
-  }
-
-  // ---------- Commandes
-  const elapsed = () => UI.elapsedOf(sess, Net.now(), W.total);
-  function onPrimary() {
-    if (!W) return;
-    UI.unlockAudio();
-    if (sess.state === 'idle' || sess.state === 'done') {
-      sess = { state: 'running', startAt: Net.now() + 3600, pausedElapsed: 0 }; // 3-2-1 puis GO, en même temps chez tout le monde
-      window.__wantAwake = true; UI.keepAwake();
-    } else if (sess.state === 'running') {
-      if (UI.countdownOf(sess, Net.now()) > 0) return;
-      sess = { state: 'paused', startAt: sess.startAt, pausedElapsed: elapsed() };
-    } else if (sess.state === 'paused') {
-      sess = { state: 'running', startAt: Net.now() - sess.pausedElapsed * 1000, pausedElapsed: 0 };
-    }
-    publish(false); updateButtons(); render();
-  }
-  let resetArmed = null;
-  function onReset() {
-    if (sess.state === 'running' && !resetArmed) {
-      $('resetBtn').textContent = 'Confirmer ?'; $('resetBtn').classList.add('warn');
-      resetArmed = setTimeout(disarm, 3000); return;
-    }
-    disarm(); sess = { state: 'idle', startAt: 0, pausedElapsed: 0 }; publish(false); updateButtons(); render();
-  }
-  function disarm() { clearTimeout(resetArmed); resetArmed = null; $('resetBtn').textContent = 'Recommencer'; $('resetBtn').classList.remove('warn'); }
-  function updateButtons() {
-    const counting = UI.countdownOf(sess, Net.now()) > 0;
-    const b = $('startBtn'); b.disabled = counting;
-    b.textContent = counting ? 'Départ…' : { idle: 'Démarrer (3, 2, 1)', running: 'Pause', paused: 'Reprendre', done: 'Relancer' }[sess.state];
-    $('resetBtn').disabled = sess.state === 'idle';
-    const lock = !canChange(); $('importBtn').style.opacity = lock ? 0.45 : 1; $('file').disabled = lock;
-    $('stateTag').hidden = sess.state !== 'paused';
-  }
-
-  // ---------- Rendu
-  function render() {
-    if (!W) return;
-    const now = Net.now();
-    countdown(sess, now);
-    if (sess.state === 'running' && (now - sess.startAt) / 1000 >= W.total) { sess = { state: 'done', startAt: sess.startAt, pausedElapsed: W.total }; UI.beep(880, 0.6); publish(false); }
-    updateButtons();
-    const t = elapsed(); const done = sess.state === 'done';
-    const started = (sess.state === 'running' && UI.countdownOf(sess, now) <= 0) || sess.state === 'paused';
-    const i = UI.segIndexAt(W, Math.min(t, W.total - 0.001)); const s = W.segments[i];
-    const into = Math.min(Math.max(t - s.start, 0), s.dur); const rem = s.dur - into;
-    const cur = UI.pctAt(W, started ? t : s.start);
-    const z = zoneOf(segAvg(s));
-    $('nowPanel').style.setProperty('--zc', zVar(z));
-    if (done) {
-      $('nowLabel').textContent = 'Séance terminée'; $('nowIdx').textContent = '';
-      $('pct').textContent = 'Bravo !'; $('remain').textContent = fmt(W.total); $('remainLabel').textContent = 'Durée totale';
-      $('remain').classList.remove('hot'); $('sub').innerHTML = '<span>Bonne récupération à tous.</span>';
-      $('ibar').style.width = '100%'; $('nowPanel').style.setProperty('--zc', 'var(--z3)');
-    } else {
-      $('nowLabel').textContent = started ? 'Intervalle en cours' : 'Premier intervalle';
-      $('nowIdx').textContent = `${i + 1} / ${W.segments.length}`;
-      $('pct').innerHTML = cur == null ? 'Libre' : `${r100(cur)}<small>%</small>`;
-      $('remainLabel').textContent = started ? 'Reste' : 'Durée'; $('remain').textContent = fmt(rem);
-      $('remain').classList.toggle('hot', sess.state === 'running' && started && rem <= 5 && i < W.segments.length - 1);
-      const bits = [`<span class="zone">${z ? `Z${z.n} · ` : ''}${escapeHtml(segLabel(s))}</span>`];
-      bits.push(s.p0 != null && s.p0 !== s.p1 ? `<span>Rampe ${r100(s.p0)} → ${r100(s.p1)} % FTP</span>` : '<span>% de votre FTP</span>');
-      if (s.cad) bits.push(`<span>Cadence ${s.cad} rpm</span>`);
-      bits.push(`<span>Durée ${fmt(s.dur)}</span>`);
-      $('sub').innerHTML = bits.join(''); $('ibar').style.width = `${(into / s.dur) * 100}%`;
-    }
-    const nx = done ? [] : W.segments.slice(i + 1, i + 5);
-    $('nextList').innerHTML = nx.length ? nx.map((n, k) => {
-      const when = k === 0 ? rem : n.start - (started ? t : 0);
-      return `<li style="--zc:${zVar(zoneOf(segAvg(n)))}"><span class="sw"></span><div><div class="n">${pctText(n)}</div><div class="d">${escapeHtml(segLabel(n))}${n.cad ? ` · ${n.cad} rpm` : ''} · dans ${fmt(when)}</div></div><span class="t">${fmt(n.dur)}</span></li>`;
-    }).join('') : `<li style="--zc:var(--z3)"><span class="sw"></span><div><div class="n">Fin</div><div class="d">${done ? 'Séance terminée' : 'Dernier intervalle'}</div></div><span class="t"></span></li>`;
-    $('elapsed').textContent = fmt(t); $('left').textContent = fmt(W.total - t);
-    intervalBeeps(i, rem, sess.state === 'running' && started, W.segments.length);
-    profile.cursor(t);
-  }
-
-  // ---------- Salle (code + PIN)
-  async function claim(r) {
-    r.key = await Net.roomKey(r.code, r.pin);
-    const meta = await Net.get(Net.room(r.key) + '/meta');
-    if (!meta) { await Net.set(Net.room(r.key) + '/meta', { host: Net.uid, createdAt: Net.TS }); return true; }
-    return meta.host === Net.uid;
-  }
-  async function openRoom(r) {
-    for (let k = 0; k < 4; k++) {
-      if (!r) r = { code: Net.newCode(), pin: Net.newPin() };
-      if (await claim(r)) break;
-      r = null;
-    }
-    if (!r) throw new Error('Impossible de créer une salle.');
-    room = r; store.set('room', JSON.stringify({ code: r.code, pin: r.pin }));
-    $('roomCode').textContent = r.code; $('inviteBtn').disabled = false;
-    if (unsubRiders) unsubRiders();
-    unsubRiders = Net.on(Net.room(r.key) + '/riders', (v) => {
-      const n = v ? Object.keys(v).length : 0;
-      $('ridersChip').className = 'chip' + (n ? ' live' : '');
-      $('ridersChip').textContent = n ? `${n} athlète${n > 1 ? 's' : ''} connecté${n > 1 ? 's' : ''}` : 'Aucun athlète pour l’instant';
-    });
-    publish(true);
-  }
-  async function startNet() {
-    try {
-      await Net.init(); online = true;
-      await openRoom(store.json('room'));
-    } catch (e) {
-      online = false;
-      $('roomCode').textContent = '—'; $('ridersChip').textContent = 'Hors ligne';
-      $('netNotice').innerHTML = `<div class="notice error"><span><strong>Salle indisponible.</strong> L'écran fonctionne quand même pour une séance partagée à l'écran, mais les athlètes ne peuvent pas se connecter. Détail : ${escapeHtml(e.message)}</span></div>`;
-    }
-  }
-
-  // ---------- Invitation
-  const inviteLink = () => new URL('athlete.html?salle=' + room.code + (Net.TEST ? '&test' : ''), location.href).href;
-  function fillInvite() { $('invLink').textContent = inviteLink(); $('invPin').textContent = room.pin; }
-  $('inviteBtn').addEventListener('click', () => { fillInvite(); $('inviteDlg').showModal(); });
-  $('closeInv').addEventListener('click', () => $('inviteDlg').close());
-  $('copyInv').addEventListener('click', () => {
-    const txt = `Séance vélo en groupe : ouvre ${inviteLink()} (Chrome, ou l'appli Bluefy sur iPhone/iPad). PIN : ${room.pin}`;
-    const done = () => { $('invMsg').textContent = 'Invitation copiée. Colle-la dans le chat Meet.'; };
-    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(done, () => {
-      const sel = getSelection(); const rg = document.createRange(); rg.selectNodeContents($('invLink')); sel.removeAllRanges(); sel.addRange(rg);
-      $('invMsg').textContent = 'Copie automatique impossible : le lien est sélectionné, faites Ctrl+C.';
-    });
+  const test = new URLSearchParams(location.search).has('test') ? '&test' : '';
+  let saved = null, last = '';
+  try { saved = JSON.parse(localStorage.getItem('room')); last = localStorage.getItem('lastCode') || ''; } catch (e) { /* stockage indisponible */ }
+  const host = document.getElementById('hostBtn');
+  host.href = 'hote.html?inviter' + test;
+  if (saved && saved.code) {
+    host.textContent = `Ouvrir ma salle ${saved.code}`;
+    const n = document.getElementById('newRoom'); n.hidden = false;
+    n.addEventListener('click', () => { location.href = 'hote.html?nouvelle' + test; });
+  } else host.textContent = 'Créer ma salle';
+  const code = document.getElementById('code'); code.value = last;
+  document.getElementById('joinForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    location.href = 'athlete.html?salle=' + encodeURIComponent(code.value.trim().toUpperCase()) + test;
   });
-  $('newPin').addEventListener('click', async () => {
-    try { await openRoom({ code: room.code, pin: Net.newPin() }); fillInvite(); $('invMsg').textContent = 'Nouveau PIN créé. Renvoyez l’invitation.'; }
-    catch (e) { $('invMsg').textContent = 'Le PIN n’a pas pu être changé : ' + e.message; }
-  });
-
-  // ---------- Événements
-  $('startBtn').addEventListener('click', onPrimary);
-  $('resetBtn').addEventListener('click', onReset);
-  $('file').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) loadFile(f); e.target.value = ''; });
-  function syncSound() { $('soundBtn').setAttribute('aria-pressed', String(UI.sound.on)); $('soundTxt').textContent = UI.sound.on ? 'Son activé' : 'Son coupé'; $('waves').style.display = UI.sound.on ? '' : 'none'; }
-  $('soundBtn').addEventListener('click', () => { UI.sound.on = !UI.sound.on; syncSound(); });
-  $('fsBtn').addEventListener('click', () => {
-    const d = document; const p = d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen && d.documentElement.requestFullscreen();
-    if (p && p.catch) p.catch(() => {});
-  });
-  document.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName) && !$('inviteDlg').open) { e.preventDefault(); onPrimary(); } });
-  let dragDepth = 0;
-  addEventListener('dragenter', (e) => { if ([...e.dataTransfer.types].includes('Files') && canChange()) { dragDepth++; $('drop').hidden = false; } });
-  addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('drop').hidden = true; } });
-  addEventListener('dragover', (e) => e.preventDefault());
-  addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; $('drop').hidden = true; const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
-
-  syncSound();
-  load(Workout.parseWorkout('Quality Ride.zwo', $('sample').textContent), true);
-  setInterval(render, 100);
-  startNet();
 })();
 </script>
 </body>
