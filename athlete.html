@@ -63,6 +63,12 @@ form { display: grid; gap: 14px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .seg button { border: none; border-radius: 0; padding: 10px 18px; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.sensors { display: grid; gap: 10px; }
+.srow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.srow .sname { font-weight: 600; }
+.srow .sval { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.srow .sval.on { color: var(--ok); font-weight: 700; }
+@media (max-width: 520px) { .srow { grid-template-columns: minmax(0, 1fr) auto; } .srow .sval { grid-column: 1; text-align: left; } .srow button { grid-row: 1 / span 2; grid-column: 2; } }
 @media (prefers-reduced-motion: reduce) { .remain.hot { animation: none; } }
 </style>
 </head>
@@ -136,6 +142,7 @@ form { display: grid; gap: 14px; }
       <div class="tiles">
         <div class="tile"><span class="label">Tes watts</span><span class="big" id="rPower">–</span></div>
         <div class="tile"><span class="label">Cadence</span><span class="big" id="rCad">–</span></div>
+        <div class="tile" id="rHrTile" hidden><span class="label">Cardio</span><span class="big" id="rHr">–</span></div>
       </div>
       <div class="panel session" id="rSession"></div>
       <p class="hint">Tu peux retourner sur ton appli : laisse cette page ouverte en arrière-plan. Sur téléphone, garde l'écran allumé.</p>
@@ -154,6 +161,7 @@ form { display: grid; gap: 14px; }
         </div>
         <div class="tile"><span class="label">Toi</span><span class="big" id="ePower">–</span><span id="eDelta" class="hint"></span></div>
         <div class="tile"><span class="label">Cadence</span><span class="big" id="eCad">–</span></div>
+        <div class="tile" id="eHrTile" hidden><span class="label">Cardio</span><span class="big" id="eHr">–</span></div>
       </div>
       <div class="panel"><span class="label">À suivre</span><div class="next" id="eNext" style="margin-top:10px"></div></div>
       <div class="panel" style="padding:12px 14px 8px"><div class="chartwrap"><canvas id="eChart" aria-label="Profil de la séance en watts"></canvas></div></div>
@@ -177,6 +185,14 @@ form { display: grid; gap: 14px; }
         <button id="iPlus" aria-label="Augmenter l'intensité de 5 %">+ 5 %</button>
         <span class="hint">Ajuste toutes les cibles si c'est trop dur ou trop facile.</span>
       </div>
+    </div>
+
+    <div class="panel sensors">
+      <span class="label">Capteurs (facultatif)</span>
+      <div class="srow"><span class="sname">Ceinture cardio</span><span class="sval" id="v-hr">Non connectée</span><button id="b-hr">Connecter</button></div>
+      <div class="srow"><span class="sname">Pédales / capteur de puissance</span><span class="sval" id="v-pm">Non connecté</span><button id="b-pm">Connecter</button></div>
+      <div class="srow"><span class="sname">Capteur de cadence</span><span class="sval" id="v-csc">Non connecté</span><button id="b-csc">Connecter</button></div>
+      <p class="hint" id="sensorMsg" style="margin:0">La plupart des ceintures et des capteurs acceptent 2 connexions : tu peux les garder connectés dans ton appli en même temps. Les watts d'un capteur de puissance remplacent ceux du home trainer.</p>
     </div>
 
     <div class="actions">
@@ -211,6 +227,31 @@ form { display: grid; gap: 14px; }
   let trainer = null, connecting = false, skipped = false, manualOff = false;
   let noControl = false, failedTrainer = null; // noControl : home trainer lu mais pas pilotable
   const lowW = () => Math.round((me.ftp || 150) * 0.4);
+  const sensors = { hr: null, pm: null, csc: null };
+  const SENSOR_LBL = { hr: 'Ceinture cardio', pm: 'Capteur de puissance', csc: 'Capteur de cadence' };
+  async function toggleSensor(kind) {
+    const b = $('b-' + kind);
+    if (sensors[kind] && sensors[kind].connected) { await sensors[kind].disconnect(); sensors[kind] = null; render(); return; }
+    b.disabled = true; b.textContent = 'Connexion…';
+    try {
+      const sim = Net.TEST; // en mode test : capteurs simulés
+      const x = kind === 'pm' ? (sim ? new SimTrainer() : new Trainer()) : (sim ? new SimSensor(kind) : new Sensor(kind));
+      if (kind === 'pm') await x.connect('read', false); else await x.connect();
+      x.onDisconnect = () => render();
+      sensors[kind] = x; $('sensorMsg').classList.remove('err');
+    } catch (e) {
+      if (e.kind !== 'cancel') { $('sensorMsg').textContent = `${SENSOR_LBL[kind]} : connexion impossible. Vérifie qu’il est allumé (une ceinture doit être portée et humidifiée). (${e.message})`; }
+    } finally { b.disabled = false; render(); }
+  }
+  ['hr', 'pm', 'csc'].forEach((k) => $('b-' + k).addEventListener('click', () => toggleSensor(k)));
+  const pmFresh = () => sensors.pm && sensors.pm.connected && sensors.pm._lastAt && Date.now() - sensors.pm._lastAt < 5000;
+  function renderSensors() {
+    const set = (k, txt) => { const on = !!txt; $('v-' + k).textContent = txt || (sensors[k] && sensors[k].connected ? 'Connecté, en attente…' : k === 'hr' ? 'Non connectée' : 'Non connecté'); $('v-' + k).classList.toggle('on', on); if (!$('b-' + k).disabled) $('b-' + k).textContent = sensors[k] && sensors[k].connected ? 'Déconnecter' : 'Connecter'; };
+    set('hr', sensors.hr && sensors.hr.fresh() ? `♥ ${sensors.hr.value} bpm` : '');
+    set('pm', pmFresh() && sensors.pm.power != null ? `${sensors.pm.power} W` : '');
+    set('csc', sensors.csc && sensors.csc.fresh() ? `${sensors.csc.value} rpm` : '');
+  }
+  const disconnectSensors = () => Object.keys(sensors).forEach((k) => { if (sensors[k]) { sensors[k].disconnect(); sensors[k] = null; } });
   let intensity = me.intensity || 1;
   let ergOn = me.erg !== false, slope = me.slope ?? 1, lastSlope = null;
   let lastTarget = null, lastSentAt = 0;
@@ -386,6 +427,7 @@ form { display: grid; gap: 14px; }
   $('changeMode').addEventListener('click', goMode);
   $('leave').addEventListener('click', () => {
     if (trainer) trainer.disconnect(lowW());
+    disconnectSensors();
     if (room) Net.remove(riderPath());
     room = null; trainer = null; if (unsubSess) unsubSess(); updateWho(); show('sJoin');
   });
@@ -436,7 +478,13 @@ form { display: grid; gap: 14px; }
     $('tRecon').hidden = !$('tDisc').hidden;
     if (!$('tRecon').disabled) $('tRecon').textContent = trainer ? 'Reconnecter le home trainer' : mode === 'read' ? 'Essayer de connecter mon home trainer (en construction)' : 'Connecter un home trainer';
     $('tRecon').classList.toggle('primary', !(mode === 'read' && !trainer));
-    const pw = st === 'ok' ? trainer.power : null, cad = st === 'ok' ? trainer.cad : null;
+    renderSensors();
+    const pw = pmFresh() && sensors.pm.power != null ? sensors.pm.power : st === 'ok' ? trainer.power : null;
+    const cad = st === 'ok' && trainer.cad != null ? trainer.cad : pmFresh() && sensors.pm.cad != null ? sensors.pm.cad : sensors.csc && sensors.csc.fresh() ? sensors.csc.value : null;
+    const hr = sensors.hr && sensors.hr.fresh() ? sensors.hr.value : null;
+    if (st === 'waiting' && pw != null) { $('statusTxt').textContent = 'Watts lus sur ton capteur de puissance · envoyés à l’hôte'; dot.className = 'dot ok'; }
+    $('rHrTile').hidden = $('eHrTile').hidden = hr == null;
+    $('rHr').innerHTML = $('eHr').innerHTML = hr == null ? '–' : `${hr}<small>bpm</small>`;
 
     // séance
     const total = W ? W.total : 0;
@@ -503,7 +551,7 @@ form { display: grid; gap: 14px; }
         }
       }
     }
-    return { st, pw, cad, target };
+    return { st: pw != null ? 'ok' : hr != null && st !== 'ok' ? 'hr' : st, pw, cad, target, hr };
   }
 
   // ---------- Envoi à l'hôte (1 fois par seconde)
@@ -512,13 +560,14 @@ form { display: grid; gap: 14px; }
     const r = render() || {};
     Net.set(riderPath(), {
       name: me.name, mode, ftp: mode === 'erg' ? me.ftp : null, erg: mode === 'erg' ? ergOn && !noControl : null,
-      power: r.pw ?? null, cad: r.cad ?? null, target: r.target ?? null,
+      power: r.pw ?? null, cad: r.cad ?? null, target: r.target ?? null, hr: r.hr ?? null,
       status: r.st, t: Net.TS,
     }).catch(() => {});
   }, 1000);
   setInterval(render, 200);
   addEventListener('pagehide', () => {
     if (trainer) trainer.disconnect(lowW());
+    disconnectSensors();
     if (room) Net.remove(riderPath());
   });
 

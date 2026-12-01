@@ -249,6 +249,56 @@
     return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Délai de connexion dépassé.')), ms))]);
   }
 
+  // ---------- Capteurs annexes : ceinture cardio, capteur de cadence (la plupart acceptent 2 connexions ou plus)
+  const HRS = u(0x180d), HRM = u(0x2a37), CSC = u(0x1816), CSCM = u(0x2a5b);
+  function Sensor(kind) { this.kind = kind; this.value = null; this.connected = false; this.name = null; this._lastAt = 0; this._crank = null; this.onDisconnect = () => {}; }
+  Sensor.prototype.connect = async function () {
+    if (!Trainer.supported()) throw new TrainerError('unsupported', 'Bluetooth non disponible dans ce navigateur.');
+    const svcId = this.kind === 'hr' ? HRS : CSC;
+    let dev;
+    try { dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [svcId] }], optionalServices: [svcId] }); }
+    catch (e) {
+      if (e && e.name === 'NotFoundError') throw new TrainerError('cancel', 'Aucun appareil choisi.');
+      throw new TrainerError('connect', describe(e));
+    }
+    this.dev = dev; this.name = dev.name || (this.kind === 'hr' ? 'Ceinture cardio' : 'Capteur de cadence');
+    dev.addEventListener('gattserverdisconnected', () => { this.connected = false; this.value = null; this.onDisconnect(); });
+    return this.reconnect();
+  };
+  Sensor.prototype.reconnect = async function () {
+    const svcId = this.kind === 'hr' ? HRS : CSC;
+    try {
+      const server = await withTimeout(this.dev.gatt.connect(), 15000);
+      const c = await (await server.getPrimaryService(svcId)).getCharacteristic(this.kind === 'hr' ? HRM : CSCM);
+      c.oncharacteristicvaluechanged = (ev) => this._parse(ev.target.value);
+      await c.startNotifications();
+    } catch (e) { try { this.dev.gatt.disconnect(); } catch (x) { /* ignoré */ } throw new TrainerError('connect', describe(e)); }
+    this.connected = true; this._crank = null;
+    return this;
+  };
+  Sensor.prototype.disconnect = async function () { try { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) { /* ignoré */ } this.connected = false; this.value = null; };
+  Sensor.prototype.fresh = function () { return this.connected && this.value != null && Date.now() - this._lastAt < 5000; };
+  Sensor.prototype._parse = function (dv) {
+    const f = dv.getUint8(0); const now = Date.now();
+    if (this.kind === 'hr') { this.value = f & 0x01 ? dv.getUint16(1, true) : dv.getUint8(1); this._lastAt = now; return; }
+    let o = 1; if (f & 0x01) o += 6; // données de roue
+    if (!(f & 0x02)) return;
+    const revs = dv.getUint16(o, true), time = dv.getUint16(o + 2, true); const prev = this._crank;
+    if (!prev) { this._crank = { revs, time, at: now }; return; }
+    const dr = (revs - prev.revs + 65536) % 65536, dt = ((time - prev.time + 65536) % 65536) / 1024;
+    if (dr > 0 && dt > 0) { this.value = Math.round((dr / dt) * 60); this._crank = { revs, time, at: now }; this._lastAt = now; }
+    else if (now - prev.at > 2500) { this.value = 0; this._lastAt = now; }
+  };
+  // Simulateur de capteur (mode test)
+  function SimSensor(kind) { Sensor.call(this, kind); this.name = 'Simulateur'; }
+  SimSensor.prototype = Object.create(Sensor.prototype);
+  SimSensor.prototype.connect = SimSensor.prototype.reconnect = async function () {
+    this.connected = true; let v = this.kind === 'hr' ? 135 : 88;
+    this._t = setInterval(() => { v += (Math.random() - 0.5) * 4; this.value = Math.round(v); this._lastAt = Date.now(); }, 500);
+    return this;
+  };
+  SimSensor.prototype.disconnect = async function () { clearInterval(this._t); this.connected = false; this.value = null; };
+
   // ---------- Simulateur (tester sans vélo)
   function SimTrainer() { Trainer.call(this); this.name = 'Simulateur'; this.target = null; }
   SimTrainer.prototype = Object.create(Trainer.prototype);
@@ -269,5 +319,5 @@
   SimTrainer.prototype.disconnect = async function () { clearInterval(this._timer); this.connected = false; this.canErg = false; this.power = null; this.cad = null; this._samples = []; this.onDisconnect(); };
   SimTrainer.prototype.reconnect = function (mode) { return this.connect(mode); };
 
-  root.Trainer = Trainer; root.SimTrainer = SimTrainer; root.TrainerError = TrainerError;
+  root.Trainer = Trainer; root.SimTrainer = SimTrainer; root.TrainerError = TrainerError; root.Sensor = Sensor; root.SimSensor = SimSensor;
 })(window);
