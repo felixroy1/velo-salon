@@ -305,7 +305,9 @@
   // ---------- Salle (code + PIN)
   async function claim(r) {
     r.key = await Net.roomKey(r.code, r.pin);
+    step = 'lecture de la salle';
     const meta = await Net.get(Net.room(r.key) + '/meta');
+    step = 'enregistrement de la salle';
     if (!meta) { await Net.set(Net.room(r.key) + '/meta', { host: Net.uid, createdAt: Net.TS }); return true; }
     return meta.host === Net.uid;
   }
@@ -317,9 +319,15 @@
     }
     if (!r) throw new Error('Impossible de créer une salle.');
     if (!r.hostCode) { // nouvelle salle (ou salle créée avant les codes hôte) : créer son code hôte secret
-      r.hostCode = Net.newHostCode();
-      await Net.set(Net.room(r.key) + '/secret', { hostCode: r.hostCode });
-      await Net.set('hostLinks/' + await Net.hostLinkId(r.hostCode), { code: r.code, pin: r.pin });
+      const hc = Net.newHostCode();
+      try {
+        await Net.set(Net.room(r.key) + '/secret', { hostCode: hc });
+        await Net.set('hostLinks/' + await Net.hostLinkId(hc), { code: r.code, pin: r.pin });
+        r.hostCode = hc;
+      } catch (e) {
+        // la salle fonctionne quand même ; seul le code hôte manque (règles Firebase pas à jour)
+        $('netNotice').innerHTML = `<div class="notice"><span><strong>Salle prête, mais le code hôte n’a pas pu être créé.</strong> Les athlètes peuvent rejoindre normalement. Pour avoir un code hôte, publiez les nouvelles règles dans Firebase puis rechargez la page. <span class="hint">(${escapeHtml(e.code || e.message)})</span></span></div>`;
+      }
     }
     room = r; store.set('room', JSON.stringify({ code: r.code, pin: r.pin, hostCode: r.hostCode }));
     $('roomCode').textContent = r.code; $('inviteBtn').disabled = false;
@@ -343,9 +351,10 @@
     await Net.update(Net.room(r.key) + '/meta', { host: Net.uid });
     await openRoom(r);
   }
+  let step = '';
   async function startNet() {
     try {
-      await Net.init(); online = true;
+      step = 'connexion à Firebase'; await Net.init(); online = true; step = 'création de la salle';
       let pending = null; try { pending = sessionStorage.getItem('reprendre'); sessionStorage.removeItem('reprendre'); } catch (e) { /* ignoré */ }
       if (pending) {
         try { await reclaim(pending); }
@@ -359,7 +368,7 @@
     } catch (e) {
       online = false;
       $('roomCode').textContent = '—'; $('ridersChip').textContent = 'Hors ligne';
-      $('netNotice').innerHTML = `<div class="notice error"><span><strong>Salle indisponible.</strong> L'écran fonctionne quand même pour une séance partagée à l'écran, mais les athlètes ne peuvent pas se connecter. Détail : ${escapeHtml(e.message)}</span></div>`;
+      $('netNotice').innerHTML = `<div class="notice error"><span><strong>Salle indisponible.</strong> L'écran fonctionne quand même pour une séance partagée à l'écran, mais les athlètes ne peuvent pas se connecter. Étape : ${escapeHtml(step)}. Détail : ${escapeHtml((e.code ? e.code + ' — ' : '') + e.message)}</span></div>`;
     }
   }
 
