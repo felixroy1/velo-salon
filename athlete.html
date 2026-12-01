@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="logo-marine.png">
 <style>
-.app { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
+.app { max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
+#statusBar { padding: 10px 16px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .top .who { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .screen { display: grid; gap: 16px; }
@@ -60,6 +61,29 @@ form { display: grid; gap: 14px; }
 .next .sw { align-self: stretch; border-radius: 3px; background: var(--zc); }
 .next b { font: 700 24px var(--display); }
 .intensity { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* écran de séance sans appli : cible, watts, profil et commandes visibles d'un coup d'œil */
+.ride { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.ride .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 10px 14px; }
+.ride .toolbar .hint { flex: 1 1 220px; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; }
+.stepper button { padding: 8px 0; width: 42px; font-size: 20px; }
+.stepper output { font: 700 24px var(--display); min-width: 62px; text-align: center; }
+.ride .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.ride .tile.hero { grid-column: auto; }
+.ride .rem { font-size: clamp(64px, 14vw, 130px); color: var(--fg) !important; }
+.ride .tile.hero { align-content: space-between; }
+.ride .next { margin-top: 10px; }
+.ride .chartp { padding: 12px 14px 8px; }
+@media (min-width: 900px) {
+  .ride { grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); grid-template-areas: "tool tool" "hero stats" "chart next"; }
+  .ride .toolbar { grid-area: tool; } .ride .tile.hero { grid-area: hero; } .ride .stats { grid-area: stats; grid-template-columns: 1fr; }
+  .ride .chartp { grid-area: chart; } .ride .nextp { grid-area: next; }
+  .ride .tile.hero .big { font-size: clamp(110px, 12vw, 220px); }
+  .ride .rem { font-size: clamp(80px, 8vw, 150px); }
+  .ride .stats .tile { align-content: center; }
+  .ride .stats .tile .big { font-size: clamp(52px, 4.6vw, 88px); }
+  .ride .chartwrap { height: clamp(170px, 27vh, 320px); }
+}
 .intensity output { font: 700 26px var(--display); min-width: 70px; text-align: center; }
 .session { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; font-size: 18px; }
 .session b { font: 700 28px var(--display); }
@@ -151,43 +175,44 @@ form { display: grid; gap: 14px; }
       <p class="hint">Tu peux retourner sur ton appli : laisse cette page ouverte en arrière-plan. Sur téléphone, garde l'écran allumé.</p>
     </div>
 
-    <!-- Mode sans appli (ERG) -->
-    <div id="ergView" class="screen" hidden>
-      <div class="tiles">
-        <div class="tile hero" id="eHero">
-          <div class="heroRow">
-            <div><span class="label" id="eTargetLbl">Cible</span><div class="big" id="eTarget">–</div></div>
-            <div class="remain"><span class="label" id="eRemainLbl">Reste</span><div class="big" id="eRemain" style="font-size:clamp(64px,14vw,130px)">0:00</div></div>
-          </div>
-          <div class="sub" id="eSub"></div>
-          <div class="ibar" style="margin-top:10px"><div id="eBar"></div></div>
+    <!-- Mode sans appli : tout l'écran -->
+    <div id="ergView" class="ride" hidden>
+      <div class="panel toolbar">
+        <div class="seg" role="group" aria-label="Mode de contrôle du home trainer">
+          <button id="cErg" aria-pressed="true">ERG</button><button id="cFree" aria-pressed="false">Libre</button>
         </div>
+        <span id="slopeBox" class="stepper" hidden>
+          <span class="label">Pente</span>
+          <button id="sMinus" aria-label="Baisser la pente de 1 %">−</button>
+          <output id="sVal">0 %</output>
+          <button id="sPlus" aria-label="Augmenter la pente de 1 %">+</button>
+        </span>
+        <span class="stepper" title="Ajuste toutes les cibles si c'est trop dur ou trop facile">
+          <span class="label">Intensité</span>
+          <button id="iMinus" aria-label="Baisser l'intensité de 5 %">−</button>
+          <output id="iVal">100 %</output>
+          <button id="iPlus" aria-label="Augmenter l'intensité de 5 %">+</button>
+        </span>
+        <span class="hint" id="cHint"></span>
+      </div>
+
+      <div class="tile hero" id="eHero">
+        <div class="heroRow">
+          <div><span class="label" id="eTargetLbl">Cible</span><div class="big" id="eTarget">–</div></div>
+          <div class="remain"><span class="label" id="eRemainLbl">Reste</span><div class="big rem" id="eRemain">0:00</div></div>
+        </div>
+        <div class="sub" id="eSub"></div>
+        <div class="ibar" style="margin-top:10px"><div id="eBar"></div></div>
+      </div>
+
+      <div class="stats">
         <div class="tile"><span class="label">Toi</span><span class="big" id="ePower">–</span><span id="eDelta" class="hint"></span></div>
         <div class="tile"><span class="label">Cadence</span><span class="big" id="eCad">–</span></div>
         <div class="tile" id="eHrTile" hidden><span class="label">Cardio</span><span class="big" id="eHr">–</span></div>
       </div>
-      <div class="panel"><span class="label">À suivre</span><div class="next" id="eNext" style="margin-top:10px"></div></div>
-      <div class="panel" style="padding:12px 14px 8px"><div class="chartwrap"><canvas id="eChart" aria-label="Profil de la séance en watts"></canvas></div></div>
-      <div class="panel intensity">
-        <span class="label">Contrôle</span>
-        <div class="seg" role="group" aria-label="Mode de contrôle du home trainer">
-          <button id="cErg" aria-pressed="true">ERG</button><button id="cFree" aria-pressed="false">Libre</button>
-        </div>
-        <span class="hint" id="cHint"></span>
-        <span id="slopeBox" class="intensity" hidden>
-          <span class="label">Pente</span>
-          <button id="sMinus" aria-label="Baisser la pente de 1 %">− 1 %</button>
-          <output id="sVal">0 %</output>
-          <button id="sPlus" aria-label="Augmenter la pente de 1 %">+ 1 %</button>
-        </span>
-      </div>
-      <div class="panel intensity">
-        <span class="label">Intensité</span>
-        <button id="iMinus" aria-label="Baisser l'intensité de 5 %">− 5 %</button>
-        <output id="iVal">100 %</output>
-        <button id="iPlus" aria-label="Augmenter l'intensité de 5 %">+ 5 %</button>
-        <span class="hint">Ajuste toutes les cibles si c'est trop dur ou trop facile.</span>
-      </div>
+
+      <div class="panel chartp"><div class="chartwrap"><canvas id="eChart" aria-label="Profil de la séance en watts"></canvas></div></div>
+      <div class="panel nextp"><span class="label">À suivre</span><div class="next" id="eNext"></div></div>
     </div>
 
     <div class="panel sensors">
