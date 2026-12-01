@@ -205,6 +205,7 @@ form { display: grid; gap: 14px; }
   let room = null, sess = null, W = null, unsubSess = null;
   let mode = me.mode || null;                     // 'read' | 'erg'
   let trainer = null, connecting = false, skipped = false, manualOff = false;
+  let noControl = false, failedTrainer = null; // noControl : home trainer lu mais pas pilotable
   const lowW = () => Math.round((me.ftp || 150) * 0.4);
   let intensity = me.intensity || 1;
   let ergOn = me.erg !== false, slope = me.slope ?? 1, lastSlope = null;
@@ -282,7 +283,7 @@ form { display: grid; gap: 14px; }
       me.ftp = Math.round(f);
     }
     saveMe(); updateWho();
-    const needNew = !trainer || !trainer.connected || (mode === 'erg' && !trainer.canErg) || (mode === 'read' && trainer.canErg && !(trainer instanceof SimTrainer));
+    const needNew = !trainer || !trainer.connected || (mode === 'erg' && !trainer.canErg && !noControl) || (mode === 'read' && trainer.canErg && !(trainer instanceof SimTrainer));
     if (needNew) { if (trainer) trainer.disconnect(lowW()); trainer = null; goConnect(); } else goRide();
   });
 
@@ -310,11 +311,11 @@ form { display: grid; gap: 14px; }
     $('connectBtn').disabled = true; $('connectBtn').textContent = 'Connexion…'; $('connectMsg').hidden = true;
     try {
       await t.connect(mode, all);
-      trainer = t; skipped = false; manualOff = false;
+      trainer = t; skipped = false; manualOff = false; noControl = false;
       t.onDisconnect = () => { render(); };
       goRide();
     } catch (e) {
-      handleConnectError(e);
+      failedTrainer = t; handleConnectError(e);
     } finally { connecting = false; $('connectBtn').disabled = !Trainer.supported(); $('connectBtn').textContent = 'Connecter mon home trainer'; }
   }
   function handleConnectError(e) {
@@ -327,7 +328,7 @@ form { display: grid; gap: 14px; }
     } else if (k === 'busy') {
       msg('error', `<strong>${escapeHtml(e.message)}</strong> En mode <em>Sans appli</em>, c'est la page qui pilote : ferme complètement l'autre appli (ou déconnecte-la du home trainer), puis réessaie. Si tu veux garder ton appli, choisis plutôt <em>J'utilise déjà une appli</em>.`, '<button id="retry">Réessayer</button><button id="toRead">J’utilise déjà une appli</button>');
     } else if (k === 'noerg') {
-      msg('error', `<strong>Ce home trainer ne peut pas être piloté par la page.</strong> ${escapeHtml(e.message)}`, '<button id="retry">Réessayer</button><button id="toRead">Utiliser plutôt mon appli</button>');
+      msg('error', `<strong>Ce home trainer ne peut pas être piloté par la page.</strong> Tu peux quand même faire la séance : la page lit tes watts et t'affiche la cible, et tu règles l'effort toi-même (vitesses ou résistance du home trainer). <span class="hint">(${escapeHtml(e.message)})</span>`, '<button class="primary" id="noCtl">Continuer sans pilotage</button><button id="retry">Réessayer</button><button id="toRead">Utiliser plutôt mon appli</button>');
     } else if (k === 'read') {
       msg('error', `<strong>Connecté, mais impossible de lire la puissance.</strong> As-tu bien choisi ton home trainer dans la liste ? <span class="hint">(${escapeHtml(e.message)})</span>`, '<button id="retry">Réessayer</button>');
     } else if (mode === 'read') {
@@ -337,6 +338,12 @@ form { display: grid; gap: 14px; }
     }
     const r = $('retry'); if (r) r.onclick = () => connect(false, true);
     const te = $('toErg'); if (te) te.onclick = () => { mode = 'erg'; goMode(); };
+    const nc = $('noCtl');
+    if (nc) nc.onclick = async () => {
+      nc.disabled = true; nc.textContent = 'Connexion…';
+      try { await failedTrainer.reconnect('read'); trainer = failedTrainer; trainer.onDisconnect = () => { render(); }; noControl = true; manualOff = false; goRide(); }
+      catch (err) { handleConnectError(err); }
+    };
     const tr = $('toRead'); if (tr) tr.onclick = () => { mode = 'read'; saveMe(); updateWho(); goConnect(); };
   }
   // tous les appareils Bluetooth à proximité : certains home trainers n'annoncent pas leur type et seraient sinon absents de la liste
@@ -381,6 +388,10 @@ form { display: grid; gap: 14px; }
     $('cErg').setAttribute('aria-pressed', String(ergOn)); $('cFree').setAttribute('aria-pressed', String(!ergOn));
     $('cHint').textContent = ergOn ? 'La page règle la puissance pour toi.' : 'Tu gères l’effort avec tes vitesses pour atteindre la cible.';
     $('slopeBox').hidden = ergOn; $('sVal').textContent = `${slope} %`;
+    if (noControl) {
+      $('cErg').parentElement.hidden = true; $('slopeBox').hidden = true;
+      $('cHint').textContent = 'Pilotage non disponible sur ce home trainer : vise la cible avec tes vitesses ou la résistance.';
+    } else $('cErg').parentElement.hidden = false;
     lastTarget = null; lastSlope = null;
   }
   $('cErg').addEventListener('click', () => { ergOn = true; saveMe(); syncControl(); });
@@ -445,7 +456,7 @@ form { display: grid; gap: 14px; }
       else if (done) { $('eTargetLbl').textContent = 'Séance terminée'; $('eTarget').textContent = 'Bravo !'; $('eRemainLbl').textContent = 'Durée'; $('eRemain').textContent = fmt(total); $('eSub').textContent = 'Résistance réduite pour la récupération.'; $('eBar').style.width = '100%'; }
       else {
         const tw = pNow == null ? null : Math.round(pNow * me.ftp * intensity);
-        $('eTargetLbl').textContent = started ? (ergOn ? 'Cible' : 'Vise') : 'Premier intervalle';
+        $('eTargetLbl').textContent = started ? (ergOn && !noControl ? 'Cible' : 'Vise') : 'Premier intervalle';
         $('eTarget').innerHTML = tw == null ? 'Libre' : `${tw}<small style="font-size:.4em;margin-left:.06em">W</small>`;
         $('eRemainLbl').textContent = started ? 'Reste' : 'Durée'; $('eRemain').textContent = fmt(rem);
         $('eRemain').parentElement.classList.toggle('hot', started && sess.state === 'running' && rem <= 5 && i < W.segments.length - 1);
@@ -486,7 +497,7 @@ form { display: grid; gap: 14px; }
     if (!room || $('sRide').hidden) return;
     const r = render() || {};
     Net.set(riderPath(), {
-      name: me.name, mode, ftp: mode === 'erg' ? me.ftp : null, erg: mode === 'erg' ? ergOn : null,
+      name: me.name, mode, ftp: mode === 'erg' ? me.ftp : null, erg: mode === 'erg' ? ergOn && !noControl : null,
       power: r.pw ?? null, cad: r.cad ?? null, target: r.target ?? null,
       status: r.st, t: Net.TS,
     }).catch(() => {});

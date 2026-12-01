@@ -1,31 +1,39 @@
 /* Connexion Bluetooth au home trainer (Web Bluetooth) + simulateur.
-   - Lecture : FTMS « Indoor Bike Data » (watts + cadence) ou, à défaut, « Cycling Power » (watts + cadence calculée).
-   - Pilotage ERG (mode sans appli seulement) : FTMS Control Point, consigne de puissance.
+   Lecture des watts et de la cadence, par ordre de préférence :
+     FTMS « Indoor Bike Data » → « Cycling Power » → Tacx FE-C par Bluetooth.
+   Pilotage (mode sans appli seulement), selon ce que le home trainer comprend :
+     - FTMS (standard, la plupart des modèles récents)
+     - Tacx FE-C par Bluetooth (anciens Tacx Neo/Flux/Flow/Vortex/Bushido et quelques autres marques)
+     - Wahoo, ancien protocole (anciens Kickr, Snap, Core sans mise à jour)
    En mode lecture, on n'écrit JAMAIS sur le home trainer : l'appli (Zwift…) garde le contrôle. */
 (function (root) {
   'use strict';
   // UUID complets (mieux acceptés que les nombres courts par certains navigateurs, dont Bluefy sur iPad)
   const u = (n) => `0000${n.toString(16)}-0000-1000-8000-00805f9b34fb`;
   const FTMS = u(0x1826), IBD = u(0x2ad2), CP = u(0x2ad9), CPS = u(0x1818), CPM = u(0x2a63);
+  const TACX = '6e40fec1-b5a3-f393-e0a9-e50e24dcca9e', TACX_RX = '6e40fec2-b5a3-f393-e0a9-e50e24dcca9e', TACX_TX = '6e40fec3-b5a3-f393-e0a9-e50e24dcca9e';
+  const WAHOO_CP = 'a026e005-0a7d-4ab3-97fa-f1500f9feb8b'; // dans le service Cycling Power des Kickr
+  const KNOWN = { [FTMS]: 'FTMS', [CPS]: 'Cycling Power', [TACX]: 'Tacx FE-C', [u(0x1816)]: 'Vitesse/cadence', [u(0x180d)]: 'Cardio', [u(0x180a)]: 'Infos appareil' };
   const describe = (e) => (e ? `${e.name && e.name !== 'Error' ? e.name + ' : ' : ''}${e.message || e}` : 'erreur inconnue');
 
   class TrainerError extends Error { constructor(kind, msg) { super(msg); this.kind = kind; } }
 
   function Trainer() {
-    this.power = null; this.cad = null; this.name = null; this.connected = false; this.canErg = false;
+    this.power = null; this.cad = null; this.name = null; this.connected = false; this.canErg = false; this.control = null;
     this.onData = () => {}; this.onDisconnect = () => {};
     this._samples = []; this._q = Promise.resolve(); this._crank = null;
   }
   Trainer.supported = () => !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
 
-  // all = true : afficher tous les appareils Bluetooth (si le home trainer n'apparaît pas avec le filtre)
+  // all = true : afficher tous les appareils Bluetooth
   Trainer.prototype.connect = async function (mode, all) {
     if (!Trainer.supported()) throw new TrainerError('unsupported', 'Bluetooth non disponible dans ce navigateur.');
+    const optionalServices = Object.keys(KNOWN);
     let dev;
     try {
       dev = await navigator.bluetooth.requestDevice(all
-        ? { acceptAllDevices: true, optionalServices: [FTMS, CPS] }
-        : { filters: [{ services: [FTMS] }, { services: [CPS] }], optionalServices: [FTMS, CPS] });
+        ? { acceptAllDevices: true, optionalServices }
+        : { filters: [{ services: [FTMS] }, { services: [CPS] }, { services: [TACX] }], optionalServices });
     } catch (e) {
       if (e && e.name === 'NotFoundError') throw new TrainerError('cancel', 'Aucun appareil choisi.');
       throw new TrainerError('connect', describe(e));
@@ -43,61 +51,84 @@
     return this._setup(mode);
   };
 
+  const svc = async (server, id) => { try { return await server.getPrimaryService(id); } catch (e) { return null; } };
+  const chr = async (service, id) => { if (!service) return null; try { return await service.getCharacteristic(id); } catch (e) { return null; } };
+
   Trainer.prototype._setup = async function (mode) {
-    const dev = this.dev; this._reading = null; this.canErg = false; this._crank = null;
+    const dev = this.dev; this._reading = null; this.canErg = false; this.control = null; this._crank = null;
     let server;
     try { server = await withTimeout(dev.gatt.connect(), 15000); }
     catch (e) { throw new TrainerError('connect', describe(e)); }
-    let ftms = null, cps = null;
-    try { ftms = await server.getPrimaryService(FTMS); } catch (e) { /* absent */ }
-    try { cps = await server.getPrimaryService(CPS); } catch (e) { /* absent */ }
+    const ftms = await svc(server, FTMS), cps = await svc(server, CPS), tacx = await svc(server, TACX);
+    this.services = [ftms && 'FTMS', cps && 'Cycling Power', tacx && 'Tacx FE-C'].filter(Boolean);
+
+    // --- lecture des watts
     try {
-      if (ftms) {
-        try {
-          const ch = await ftms.getCharacteristic(IBD);
-          ch.oncharacteristicvaluechanged = (ev) => this._ibd(ev.target.value);
-          await ch.startNotifications(); this._reading = 'ftms';
-        } catch (e) { if (!cps) throw e; }
+      const ibd = await chr(ftms, IBD);
+      if (ibd) { try { ibd.oncharacteristicvaluechanged = (ev) => this._ibd(ev.target.value); await ibd.startNotifications(); this._reading = 'ftms'; } catch (e) { /* essayer autre chose */ } }
+      if (!this._reading) {
+        const cpm = await chr(cps, CPM);
+        if (cpm) { try { cpm.oncharacteristicvaluechanged = (ev) => this._cpm(ev.target.value); await cpm.startNotifications(); this._reading = 'cps'; } catch (e) { /* essayer autre chose */ } }
       }
-      if (!this._reading && cps) {
-        const ch = await cps.getCharacteristic(CPM);
-        ch.oncharacteristicvaluechanged = (ev) => this._cpm(ev.target.value);
-        await ch.startNotifications(); this._reading = 'cps';
+      const rx = await chr(tacx, TACX_RX);
+      if (rx) { // Tacx : on écoute toujours (sert aussi de source de watts si rien d'autre)
+        try { rx.oncharacteristicvaluechanged = (ev) => this._fec(ev.target.value); await rx.startNotifications(); if (!this._reading) this._reading = 'fec'; } catch (e) { /* ignoré */ }
       }
-      if (!this._reading) throw new Error('Cet appareil ne fournit pas de puissance (ce n’est peut-être pas un home trainer).');
+      if (!this._reading) {
+        let found = [];
+        try { found = (await server.getPrimaryServices()).map((s) => KNOWN[s.uuid] || s.uuid.slice(0, 8)); } catch (e) { /* ignoré */ }
+        throw new Error(`Cet appareil ne fournit pas de puissance (ce n’est peut-être pas un home trainer). Services trouvés : ${found.join(', ') || 'aucun'}.`);
+      }
     } catch (e) {
       try { dev.gatt.disconnect(); } catch (x) { /* ignoré */ }
       throw new TrainerError('read', describe(e));
     }
+
+    // --- pilotage (mode sans appli)
     if (mode === 'erg') {
-      if (!ftms) { dev.gatt.disconnect(); throw new TrainerError('noerg', 'Ce home trainer ne peut pas être piloté (FTMS absent).'); }
-      try {
-        this._cp = await ftms.getCharacteristic(CP);
-        // Réponses du home trainer : [0x80, code demandé, résultat] (1 = accepté, 5 = contrôle refusé)
-        this._cp.oncharacteristicvaluechanged = (ev) => {
-          const v = ev.target.value;
-          if (v.byteLength >= 3 && v.getUint8(0) === 0x80 && this._pending && this._pending.op === v.getUint8(1)) { this._pending.done(v.getUint8(2)); }
-        };
-        await this._cp.startNotifications();
-      } catch (e) {
+      const cp = await chr(ftms, CP);
+      if (cp) await this._setupFtms(cp);
+      else if (tacx && await chr(tacx, TACX_TX)) { this._ctrl = await chr(tacx, TACX_TX); this.control = 'fec'; this.canErg = true; }
+      else if (await chr(cps, WAHOO_CP)) {
+        this._ctrl = await chr(cps, WAHOO_CP); this.control = 'wahoo';
+        try { this._ctrl.oncharacteristicvaluechanged = () => {}; await this._ctrl.startNotifications(); } catch (e) { /* facultatif */ }
+        try { await this._write([0x20, 0xee, 0xfc]); } catch (e) { /* déverrouillage facultatif selon les versions */ }
+        this.canErg = true;
+      } else {
         dev.gatt.disconnect();
-        throw new TrainerError('noerg', 'Le home trainer refuse le pilotage. ' + describe(e));
+        throw new TrainerError('noerg', `Ce home trainer ne propose aucun mode de pilotage que la page connaît (trouvé : ${this.services.join(', ') || 'rien'}).`);
       }
-      const res = await this._request(0x00, [0x00]); // demander le contrôle
-      if (res !== null && res !== 1) {
-        dev.gatt.disconnect();
-        throw new TrainerError('busy', res === 5
-          ? 'Le home trainer est déjà piloté par une autre appli (Zwift, appli du fabricant…).'
-          : `Le home trainer a refusé la demande de pilotage (code ${res}).`);
-      }
-      try { await this._request(0x07, [0x07]); } catch (e) { /* « démarrer » est facultatif */ }
-      this.canErg = true;
     }
     this.connected = true;
     return this;
   };
 
-  // Écrit une commande et attend la réponse du home trainer (null si aucune réponse en 2 s)
+  Trainer.prototype._setupFtms = async function (cp) {
+    const dev = this.dev;
+    try {
+      this._ctrl = cp; this.control = 'ftms';
+      // Réponses : [0x80, code demandé, résultat] (1 = accepté, 5 = contrôle refusé)
+      cp.oncharacteristicvaluechanged = (ev) => {
+        const v = ev.target.value;
+        if (v.byteLength >= 3 && v.getUint8(0) === 0x80 && this._pending && this._pending.op === v.getUint8(1)) { this._pending.done(v.getUint8(2)); }
+      };
+      await cp.startNotifications();
+    } catch (e) {
+      dev.gatt.disconnect();
+      throw new TrainerError('noerg', 'Le home trainer refuse le pilotage. ' + describe(e));
+    }
+    const res = await this._request(0x00, [0x00]); // demander le contrôle
+    if (res !== null && res !== 1) {
+      dev.gatt.disconnect();
+      throw new TrainerError('busy', res === 5
+        ? 'Le home trainer est déjà piloté par une autre appli (Zwift, appli du fabricant…).'
+        : `Le home trainer a refusé la demande de pilotage (code ${res}).`);
+    }
+    try { await this._request(0x07, [0x07]); } catch (e) { /* « démarrer » est facultatif */ }
+    this.canErg = true;
+  };
+
+  // Écrit une commande FTMS et attend la réponse (null si aucune réponse en 2 s)
   Trainer.prototype._request = async function (op, bytes) {
     const wait = new Promise((resolve) => {
       const t = setTimeout(() => { this._pending = null; resolve(null); }, 2000);
@@ -107,22 +138,37 @@
     return wait;
   };
   Trainer.prototype._write = function (bytes) {
-    const p = this._q.then(() => this._cp.writeValueWithResponse
-      ? this._cp.writeValueWithResponse(new Uint8Array(bytes))
-      : this._cp.writeValue(new Uint8Array(bytes)));
+    const c = this._ctrl; const data = new Uint8Array(bytes);
+    const p = this._q.then(() => (this.control === 'fec' && c.writeValueWithoutResponse
+      ? c.writeValueWithoutResponse(data)
+      : c.writeValueWithResponse ? c.writeValueWithResponse(data) : c.writeValue(data)));
     this._q = p.catch(() => {});
     return p;
   };
-  // Mode libre : pente simulée (FTMS « Indoor Bike Simulation »), l'athlète gère l'effort avec ses vitesses
+  // Message ANT (FE-C) encapsulé pour Tacx : [0xA4, 9, 0x4F, canal 5, page (8 octets), somme XOR]
+  const fecMsg = (page) => { const m = [0xa4, 0x09, 0x4f, 0x05, ...page]; m.push(m.reduce((a, b) => a ^ b, 0)); return m; };
+  const le16 = (v) => [v & 0xff, (v >> 8) & 0xff];
+
+  // Mode libre : pente simulée, l'athlète gère l'effort avec ses vitesses
   Trainer.prototype.setSlope = function (pct) {
     if (!this.canErg || !this.connected) return Promise.resolve();
-    const g = Math.max(-1000, Math.min(2000, Math.round(pct * 100))) & 0xffff;
-    return this._write([0x11, 0x00, 0x00, g & 0xff, (g >> 8) & 0xff, 40, 51]).catch(() => {});
+    let bytes;
+    if (this.control === 'ftms') bytes = [0x11, 0x00, 0x00, ...le16(Math.max(-1000, Math.min(2000, Math.round(pct * 100))) & 0xffff), 40, 51];
+    else if (this.control === 'fec') bytes = fecMsg([0x33, 0xff, 0xff, 0xff, 0xff, ...le16(Math.round((pct + 200) * 100)), 0xff]);
+    else if (this.control === 'wahoo') {
+      if (!this._wSim) { this._wSim = true; this._write([0x43, ...le16(8000), ...le16(4), ...le16(510)]).catch(() => {}); } // 80 kg, roulement 0,004, vent 0,51
+      bytes = [0x46, ...le16(Math.round(((Math.max(-100, Math.min(100, pct)) / 100 + 1) * 65535) / 2))];
+    }
+    return bytes ? this._write(bytes).catch(() => {}) : Promise.resolve();
   };
   Trainer.prototype.setTarget = function (w) {
     if (!this.canErg || !this.connected) return Promise.resolve();
     w = Math.max(0, Math.min(2000, Math.round(w)));
-    return this._write([0x05, w & 0xff, (w >> 8) & 0xff]).catch(() => {});
+    let bytes;
+    if (this.control === 'ftms') bytes = [0x05, ...le16(w)];
+    else if (this.control === 'fec') bytes = fecMsg([0x31, 0xff, 0xff, 0xff, 0xff, 0xff, ...le16(w * 4)]);
+    else if (this.control === 'wahoo') { this._wSim = false; bytes = [0x42, ...le16(w)]; }
+    return bytes ? this._write(bytes).catch(() => {}) : Promise.resolve();
   };
   // lowW : en mode ERG, consigne basse envoyée juste avant de se déconnecter
   Trainer.prototype.disconnect = async function (lowW) {
@@ -166,6 +212,15 @@
       }
     }
     this._push(pw, cad);
+  };
+
+  Trainer.prototype._fec = function (dv) {
+    // [0xA4, longueur, type, canal, page, …]
+    if (dv.byteLength < 13 || dv.getUint8(0) !== 0xa4) return;
+    const page = dv.getUint8(4);
+    if (page !== 0x19 || this._reading !== 'fec') return;
+    const cad = dv.getUint8(6); const pw = dv.getUint8(9) | ((dv.getUint8(10) & 0x0f) << 8);
+    this._push(pw === 0xfff ? null : pw, cad === 0xff ? null : cad);
   };
 
   function withTimeout(p, ms) {
