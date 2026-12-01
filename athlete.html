@@ -93,6 +93,12 @@ form { display: grid; gap: 14px; }
 .seg button { border: none; border-radius: 0; padding: 10px 18px; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
 .sensors { display: grid; gap: 10px; }
+.apple { display: grid; gap: 8px; border-color: var(--line); }
+.apple.ios { border: 2px solid var(--brand2); }
+.apple.ok { border-color: var(--ok); }
+.apple-head { display: flex; align-items: center; gap: 10px; color: var(--heading); font-size: 17px; }
+.apple p { margin: 0; line-height: 1.45; }
+.apple ol { margin: 0; padding-left: 22px; line-height: 1.7; }
 .srow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .srow .sname { font-weight: 600; }
 .srow .sval { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
@@ -151,6 +157,19 @@ form { display: grid; gap: 14px; }
   <section class="screen narrow" id="sConnect" hidden>
     <h1>Connecte ton home trainer</h1>
     <p class="lead" id="connectLead"></p>
+    <div class="panel apple" id="appleBox">
+      <div class="apple-head">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>
+        <strong>iPhone ou iPad : utilise l'appli Bluefy</strong>
+      </div>
+      <p id="appleTxt">Safari et Chrome sur iPhone/iPad ne permettent pas le Bluetooth. Installe l'appli gratuite <strong>Bluefy</strong> (un navigateur), puis ouvre ce même lien dedans pour connecter ton home trainer.</p>
+      <ol>
+        <li>Installe <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener">Bluefy sur l'App Store</a>.</li>
+        <li>Copie le lien de cette page : <button class="link" id="copyHere" type="button">Copier le lien</button></li>
+        <li>Ouvre Bluefy, colle le lien dans la barre d'adresse et rejoins la séance.</li>
+      </ol>
+      <p class="hint" id="copyMsg" hidden></p>
+    </div>
     <div class="panel" style="display:grid; gap:14px">
       <button class="primary" id="connectBtn">Connecter mon home trainer</button>
       <div id="connectMsg" hidden></div>
@@ -399,13 +418,24 @@ form { display: grid; gap: 14px; }
     $('connectLead').innerHTML = mode === 'read'
       ? 'Lance d’abord ton appli (Zwift…) et connecte-y ton home trainer comme d’habitude. Ensuite, clique ci-dessous et choisis ton home trainer dans la liste : on se connecte en <strong>lecture seule</strong>, sans rien changer à ton appli.'
       : 'Allume ton home trainer et pédale un coup pour le réveiller. <strong>Ferme complètement les autres applis</strong> qui pourraient y être connectées (Zwift, appli du fabricant…), même en ANT+ : sinon elles pilotent en même temps que la page.';
+    // encadré iPhone/iPad : toujours visible, mis en avant sur un appareil Apple
+    const inBluefy = isIOS && Trainer.supported();
+    $('appleBox').classList.toggle('ios', isIOS && !inBluefy); $('appleBox').classList.toggle('ok', inBluefy);
+    if (inBluefy) {
+      $('appleBox').querySelector('strong').textContent = 'Tu es bien dans Bluefy ✓';
+      $('appleTxt').textContent = 'Le Bluetooth est disponible : tu peux connecter ton home trainer.';
+      $('appleBox').querySelector('ol').hidden = true;
+    }
     if (!Trainer.supported()) {
-      msg('error', isIOS
-        ? '<strong>Safari ne permet pas le Bluetooth.</strong> Sur iPhone ou iPad, installe l’appli gratuite <strong>Bluefy</strong> depuis l’App Store et ouvre ce même lien dedans.'
-        : '<strong>Ce navigateur ne permet pas le Bluetooth.</strong> Ouvre ce lien dans <strong>Chrome</strong> ou <strong>Edge</strong> (ordinateur ou Android).');
+      if (!isIOS) msg('error', '<strong>Ce navigateur ne permet pas le Bluetooth.</strong> Ouvre ce lien dans <strong>Chrome</strong> ou <strong>Edge</strong> (ordinateur ou Android).'); // sur iPhone/iPad, l'encadré Bluefy suffit
       $('connectBtn').disabled = true;
     } else $('connectBtn').disabled = false;
   }
+  $('copyHere').addEventListener('click', () => {
+    const link = location.origin + location.pathname.replace(/athlete\.html$/, '') + '?salle=' + encodeURIComponent((room && room.code) || $('fCode').value);
+    const ok = () => { $('copyMsg').hidden = false; $('copyMsg').textContent = 'Lien copié : colle-le dans Bluefy.'; };
+    (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(ok, () => { $('copyMsg').hidden = false; $('copyMsg').textContent = 'Lien à copier : ' + link; });
+  });
   function msg(kind, html, buttons) {
     const el = $('connectMsg'); el.hidden = false;
     el.innerHTML = `<div class="notice ${kind}" style="display:grid; gap:10px"><span>${html}</span>${buttons ? `<div class="actions">${buttons}</div>` : ''}</div>`;
