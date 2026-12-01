@@ -291,7 +291,7 @@ form { display: grid; gap: 14px; }
     show('sConnect'); $('connectMsg').hidden = true;
     $('connectLead').innerHTML = mode === 'read'
       ? 'Lance d’abord ton appli (Zwift…) et connecte-y ton home trainer comme d’habitude. Ensuite, clique ci-dessous et choisis ton home trainer dans la liste : on se connecte en <strong>lecture seule</strong>, sans rien changer à ton appli.'
-      : 'Allume ton home trainer et pédale un coup pour le réveiller. Ferme les autres applis qui pourraient y être connectées (Zwift, appli du fabricant…).';
+      : 'Allume ton home trainer et pédale un coup pour le réveiller. <strong>Ferme complètement les autres applis</strong> qui pourraient y être connectées (Zwift, appli du fabricant…), même en ANT+ : sinon elles pilotent en même temps que la page.';
     if (!Trainer.supported()) {
       msg('error', isIOS
         ? '<strong>Safari ne permet pas le Bluetooth.</strong> Sur iPhone ou iPad, installe l’appli gratuite <strong>Bluefy</strong> depuis l’App Store et ouvre ce même lien dedans.'
@@ -324,6 +324,8 @@ form { display: grid; gap: 14px; }
         ? 'Tu ne vois pas ton home trainer dans la liste ? Il est sûrement déjà connecté à ton appli et n’accepte <strong>qu’une seule connexion Bluetooth</strong> (Tacx Neo 2T, Elite Direto, Saris…). Solutions : relier ton appli au home trainer en <strong>ANT+</strong> (clé USB), ou passer en mode <em>Sans appli</em>.'
         : 'Tu ne vois pas ton home trainer dans la liste ? Vérifie qu’il est allumé, pédale un coup, et ferme les autres applis qui y sont connectées.',
         mode === 'read' ? '<button id="toErg">Passer en mode Sans appli</button>' : '');
+    } else if (k === 'busy') {
+      msg('error', `<strong>${escapeHtml(e.message)}</strong> En mode <em>Sans appli</em>, c'est la page qui pilote : ferme complètement l'autre appli (ou déconnecte-la du home trainer), puis réessaie. Si tu veux garder ton appli, choisis plutôt <em>J'utilise déjà une appli</em>.`, '<button id="retry">Réessayer</button><button id="toRead">J’utilise déjà une appli</button>');
     } else if (k === 'noerg') {
       msg('error', `<strong>Ce home trainer ne peut pas être piloté par la page.</strong> ${escapeHtml(e.message)}`, '<button id="retry">Réessayer</button><button id="toRead">Utiliser plutôt mon appli</button>');
     } else if (k === 'read') {

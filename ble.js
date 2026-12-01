@@ -73,20 +73,39 @@
       if (!ftms) { dev.gatt.disconnect(); throw new TrainerError('noerg', 'Ce home trainer ne peut pas être piloté (FTMS absent).'); }
       try {
         this._cp = await ftms.getCharacteristic(CP);
-        this._cp.oncharacteristicvaluechanged = () => {};
+        // Réponses du home trainer : [0x80, code demandé, résultat] (1 = accepté, 5 = contrôle refusé)
+        this._cp.oncharacteristicvaluechanged = (ev) => {
+          const v = ev.target.value;
+          if (v.byteLength >= 3 && v.getUint8(0) === 0x80 && this._pending && this._pending.op === v.getUint8(1)) { this._pending.done(v.getUint8(2)); }
+        };
         await this._cp.startNotifications();
-        await this._write([0x00]); // demander le contrôle
-        try { await this._write([0x07]); } catch (e) { /* « démarrer » est facultatif */ }
-        this.canErg = true;
       } catch (e) {
         dev.gatt.disconnect();
-        throw new TrainerError('noerg', 'Le home trainer refuse le pilotage : une autre appli le contrôle peut-être déjà.');
+        throw new TrainerError('noerg', 'Le home trainer refuse le pilotage. ' + describe(e));
       }
+      const res = await this._request(0x00, [0x00]); // demander le contrôle
+      if (res !== null && res !== 1) {
+        dev.gatt.disconnect();
+        throw new TrainerError('busy', res === 5
+          ? 'Le home trainer est déjà piloté par une autre appli (Zwift, appli du fabricant…).'
+          : `Le home trainer a refusé la demande de pilotage (code ${res}).`);
+      }
+      try { await this._request(0x07, [0x07]); } catch (e) { /* « démarrer » est facultatif */ }
+      this.canErg = true;
     }
     this.connected = true;
     return this;
   };
 
+  // Écrit une commande et attend la réponse du home trainer (null si aucune réponse en 2 s)
+  Trainer.prototype._request = async function (op, bytes) {
+    const wait = new Promise((resolve) => {
+      const t = setTimeout(() => { this._pending = null; resolve(null); }, 2000);
+      this._pending = { op, done: (r) => { clearTimeout(t); this._pending = null; resolve(r); } };
+    });
+    try { await this._write(bytes); } catch (e) { if (this._pending) this._pending.done(null); throw e; }
+    return wait;
+  };
   Trainer.prototype._write = function (bytes) {
     const p = this._q.then(() => this._cp.writeValueWithResponse
       ? this._cp.writeValueWithResponse(new Uint8Array(bytes))
