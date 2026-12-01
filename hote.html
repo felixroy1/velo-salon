@@ -63,9 +63,9 @@
       <div class="chips" id="chips"></div>
     </div>
     <div class="actions">
-      <label class="btn" id="importBtn" title="Fichiers .zwo, .erg, .mrc ou .fit">
+      <label class="btn" id="importBtn" title="Fichier .zwo (TrainingPeaks : Exporter → ZWO)">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-        Importer une séance
+        Importer une séance (.zwo)
         <input type="file" id="file" accept=".zwo,.erg,.mrc,.fit">
       </label>
       <button id="soundBtn" aria-pressed="true" title="Bips de fin d'intervalle">
@@ -215,7 +215,7 @@
       if (raw.unit === 'W' && !raw.refFtp) {
         showNotice(`Ce fichier est en <strong>watts</strong>, pas en % de FTP. FTP utilisée pour le créer :
           <input id="refFtp" type="number" min="80" max="600" value="${refFtp}" aria-label="FTP de référence en watts"> W
-          <span class="hint">Les % affichés en dépendent. La valeur est retenue pour vos prochains fichiers.</span>`);
+          <span class="hint">Les % affichés en dépendent. Plus simple : exportez plutôt la séance en <strong>.zwo</strong>, déjà en % de FTP.</span>`);
         $('refFtp').addEventListener('change', (e) => {
           const v = Number(e.target.value);
           if (v >= 80 && v <= 600) { refFtp = v; store.set('refFtp', v); W = UI.toPctWorkout(raw, refFtp); renderStatic(false); publish(true); render(); }

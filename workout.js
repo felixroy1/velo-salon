@@ -198,7 +198,7 @@
       const text = typeof data === 'string' ? data : new TextDecoder().decode(data);
       if (ext === 'zwo' || /<workout_file/i.test(text)) w = parseZwo(text);
       else if (ext === 'erg' || ext === 'mrc' || /\[COURSE DATA\]/i.test(text)) w = parseErgMrc(text);
-      else throw new Error('Format non reconnu. Formats acceptés : .zwo, .erg, .mrc, .fit');
+      else throw new Error('Format non reconnu. Exportez la séance au format .zwo (TrainingPeaks : Exporter → ZWO)');
     }
     if (!w.segments.length) throw new Error('Aucun intervalle trouvé dans ce fichier.');
     return finalize(w, base);
