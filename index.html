@@ -48,9 +48,8 @@
     <div class="choice" style="--c: var(--accent)">
       <h2>Animer une séance</h2>
       <p>Tu importes ta séance au format <strong>.zwo</strong> (dans TrainingPeaks : la séance → Exporter → ZWO), tu partages ton écran dans Meet et tu donnes le lien et le PIN aux athlètes.</p>
-      <a class="btn primary" id="hostBtn" href="hote.html?inviter" hidden>Ouvrir ma salle</a>
       <div class="two">
-        <a class="btn" id="newRoom" href="hote.html?nouvelle">Créer une nouvelle salle</a>
+        <a class="btn primary" id="newRoom" href="hote.html?nouvelle">Créer une nouvelle salle</a>
         <button id="reclaimBtn" type="button" aria-expanded="false">Reprendre une salle existante</button>
       </div>
       <form id="reclaimForm" class="reclaim" hidden>
@@ -80,10 +79,7 @@
   const test = new URLSearchParams(location.search).has('test') ? '&test' : '';
   let saved = null, last = '';
   try { saved = JSON.parse(localStorage.getItem('room')); last = localStorage.getItem('lastCode') || ''; } catch (e) { /* stockage indisponible */ }
-  const host = document.getElementById('hostBtn');
-  host.href = 'hote.html?inviter' + test;
   document.getElementById('newRoom').href = 'hote.html?nouvelle' + test;
-  if (saved && saved.code) { host.hidden = false; host.textContent = `Ouvrir ma salle ${saved.code}`; }
   const rb = document.getElementById('reclaimBtn'), rf = document.getElementById('reclaimForm');
   rb.addEventListener('click', () => {
     rf.hidden = !rf.hidden; rb.setAttribute('aria-expanded', String(!rf.hidden));
