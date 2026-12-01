@@ -117,7 +117,7 @@
         sc = zVar(zoneOf(r.power / r.ftp));
       } else if (ok) sc = 'var(--accent)';
       return `<div class="card${ok ? '' : ' off'}" style="--sc:${sc}">
-        <div class="head"><span class="name">${escapeHtml(r.name)}</span><span class="chip">${r.mode === 'erg' ? 'Sans appli' : 'Avec appli'}</span></div>
+        <div class="head"><span class="name">${escapeHtml(r.name)}</span><span class="chip">${r.mode === 'erg' ? (r.erg === false ? 'Sans appli · libre' : 'Sans appli · ERG') : 'Avec appli'}</span></div>
         <div class="w">${ok && r.power != null ? r.power : '–'}<small>W</small></div>
         <div class="meta"><span>${ok && r.cad != null ? r.cad + ' rpm' : '– rpm'}</span>${extra}${r.mode === 'erg' && r.ftp ? `<span>FTP ${r.ftp} W</span>` : ''}</div>
         <span class="st ${cls}">● ${st}</span>

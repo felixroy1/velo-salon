@@ -56,6 +56,9 @@ form { display: grid; gap: 14px; }
 .intensity output { font: 700 26px var(--display); min-width: 70px; text-align: center; }
 .session { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; font-size: 18px; }
 .session b { font: 700 28px var(--display); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { border: none; border-radius: 0; padding: 10px 18px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
 @media (prefers-reduced-motion: reduce) { .remain.hot { animation: none; } }
 </style>
 </head>
@@ -93,7 +96,7 @@ form { display: grid; gap: 14px; }
       </button>
       <button class="mode" id="mErg" aria-pressed="false" type="button">
         <strong>Je n'ai pas d'appli</strong>
-        <span>Cette page règle la résistance de ton home trainer automatiquement selon ta FTP (mode ERG) et te montre ta séance en watts.</span>
+        <span>Cette page te montre ta séance en watts selon ta FTP. Au choix : elle règle la résistance automatiquement (mode ERG), ou tu gères l'effort avec tes vitesses (mode libre).</span>
       </button>
     </div>
     <div class="panel ftpbox narrow" id="ftpBox" hidden>
@@ -151,6 +154,19 @@ form { display: grid; gap: 14px; }
       <div class="panel"><span class="label">À suivre</span><div class="next" id="eNext" style="margin-top:10px"></div></div>
       <div class="panel" style="padding:12px 14px 8px"><div class="chartwrap"><canvas id="eChart" aria-label="Profil de la séance en watts"></canvas></div></div>
       <div class="panel intensity">
+        <span class="label">Contrôle</span>
+        <div class="seg" role="group" aria-label="Mode de contrôle du home trainer">
+          <button id="cErg" aria-pressed="true">ERG</button><button id="cFree" aria-pressed="false">Libre</button>
+        </div>
+        <span class="hint" id="cHint"></span>
+        <span id="slopeBox" class="intensity" hidden>
+          <span class="label">Pente</span>
+          <button id="sMinus" aria-label="Baisser la pente de 1 %">− 1 %</button>
+          <output id="sVal">0 %</output>
+          <button id="sPlus" aria-label="Augmenter la pente de 1 %">+ 1 %</button>
+        </span>
+      </div>
+      <div class="panel intensity">
         <span class="label">Intensité</span>
         <button id="iMinus" aria-label="Baisser l'intensité de 5 %">− 5 %</button>
         <output id="iVal">100 %</output>
@@ -191,11 +207,12 @@ form { display: grid; gap: 14px; }
   let trainer = null, connecting = false, skipped = false, manualOff = false;
   const lowW = () => Math.round((me.ftp || 150) * 0.4);
   let intensity = me.intensity || 1;
+  let ergOn = me.erg !== false, slope = me.slope ?? 1, lastSlope = null;
   let lastTarget = null, lastSentAt = 0;
   const countdown = UI.makeCountdown($('count'), $('countNum'));
   const beeps = UI.makeIntervalBeeper();
   let profile = null;
-  const saveMe = () => store.set('athlete', JSON.stringify(Object.assign(me, { mode, intensity })));
+  const saveMe = () => store.set('athlete', JSON.stringify(Object.assign(me, { mode, intensity, erg: ergOn, slope })));
   const riderPath = () => `${Net.room(room.key)}/riders/${Net.uid}`;
 
   function show(id) { ['sJoin', 'sMode', 'sConnect', 'sRide'].forEach((s) => { $(s).hidden = s !== id; }); scrollTo(0, 0); }
@@ -335,7 +352,7 @@ form { display: grid; gap: 14px; }
     }
     if (profile) { requestAnimationFrame(() => profile.set(W)); }
     window.__wantAwake = true; UI.keepAwake();
-    lastTarget = null; syncIntensity(); syncSound(); render();
+    lastTarget = null; syncIntensity(); syncControl(); syncSound(); render();
   }
   $('tDisc').addEventListener('click', async () => {
     if (!trainer) return;
@@ -358,6 +375,16 @@ form { display: grid; gap: 14px; }
   function syncIntensity() { $('iVal').textContent = `${Math.round(intensity * 100)} %`; if (profile) profile.draw(); }
   $('iMinus').addEventListener('click', () => { intensity = Math.max(0.5, Math.round((intensity - 0.05) * 100) / 100); saveMe(); syncIntensity(); });
   $('iPlus').addEventListener('click', () => { intensity = Math.min(1.5, Math.round((intensity + 0.05) * 100) / 100); saveMe(); syncIntensity(); });
+  function syncControl() {
+    $('cErg').setAttribute('aria-pressed', String(ergOn)); $('cFree').setAttribute('aria-pressed', String(!ergOn));
+    $('cHint').textContent = ergOn ? 'La page règle la puissance pour toi.' : 'Tu gères l’effort avec tes vitesses pour atteindre la cible.';
+    $('slopeBox').hidden = ergOn; $('sVal').textContent = `${slope} %`;
+    lastTarget = null; lastSlope = null;
+  }
+  $('cErg').addEventListener('click', () => { ergOn = true; saveMe(); syncControl(); });
+  $('cFree').addEventListener('click', () => { ergOn = false; saveMe(); syncControl(); });
+  $('sMinus').addEventListener('click', () => { slope = Math.max(-5, slope - 1); saveMe(); syncControl(); });
+  $('sPlus').addEventListener('click', () => { slope = Math.min(15, slope + 1); saveMe(); syncControl(); });
   function syncSound() { $('soundBtn').textContent = UI.sound.on ? 'Son activé' : 'Son coupé'; }
   $('soundBtn').addEventListener('click', () => { UI.sound.on = !UI.sound.on; syncSound(); });
 
@@ -416,7 +443,7 @@ form { display: grid; gap: 14px; }
       else if (done) { $('eTargetLbl').textContent = 'Séance terminée'; $('eTarget').textContent = 'Bravo !'; $('eRemainLbl').textContent = 'Durée'; $('eRemain').textContent = fmt(total); $('eSub').textContent = 'Résistance réduite pour la récupération.'; $('eBar').style.width = '100%'; }
       else {
         const tw = pNow == null ? null : Math.round(pNow * me.ftp * intensity);
-        $('eTargetLbl').textContent = started ? 'Cible' : 'Premier intervalle';
+        $('eTargetLbl').textContent = started ? (ergOn ? 'Cible' : 'Vise') : 'Premier intervalle';
         $('eTarget').innerHTML = tw == null ? 'Libre' : `${tw}<small style="font-size:.4em;margin-left:.06em">W</small>`;
         $('eRemainLbl').textContent = started ? 'Reste' : 'Durée'; $('eRemain').textContent = fmt(rem);
         $('eRemain').parentElement.classList.toggle('hot', started && sess.state === 'running' && rem <= 5 && i < W.segments.length - 1);
@@ -440,7 +467,9 @@ form { display: grid; gap: 14px; }
       }).join('') : `<span class="hint">${W ? (done ? 'Séance terminée.' : 'Dernier intervalle.') : 'La séance apparaîtra ici dès que l’hôte l’aura choisie.'}</span>`;
       if (profile) profile.cursor(t);
       // consigne ERG envoyée au home trainer
-      if (target != null && trainer && trainer.canErg && trainer.connected) {
+      if (!ergOn && trainer && trainer.canErg && trainer.connected) {
+        if (slope !== lastSlope) { trainer.setSlope(slope); lastSlope = slope; }
+      } else if (target != null && trainer && trainer.canErg && trainer.connected) {
         const nowMs = Date.now();
         if (target !== lastTarget && (nowMs - lastSentAt >= 1000 || lastTarget == null || Math.abs(target - lastTarget) >= 10)) {
           trainer.setTarget(target); lastTarget = target; lastSentAt = nowMs;
@@ -455,7 +484,7 @@ form { display: grid; gap: 14px; }
     if (!room || $('sRide').hidden) return;
     const r = render() || {};
     Net.set(riderPath(), {
-      name: me.name, mode, ftp: mode === 'erg' ? me.ftp : null,
+      name: me.name, mode, ftp: mode === 'erg' ? me.ftp : null, erg: mode === 'erg' ? ergOn : null,
       power: r.pw ?? null, cad: r.cad ?? null, target: r.target ?? null,
       status: r.st, t: Net.TS,
     }).catch(() => {});

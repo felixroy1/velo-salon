@@ -94,6 +94,12 @@
     this._q = p.catch(() => {});
     return p;
   };
+  // Mode libre : pente simulée (FTMS « Indoor Bike Simulation »), l'athlète gère l'effort avec ses vitesses
+  Trainer.prototype.setSlope = function (pct) {
+    if (!this.canErg || !this.connected) return Promise.resolve();
+    const g = Math.max(-1000, Math.min(2000, Math.round(pct * 100))) & 0xffff;
+    return this._write([0x11, 0x00, 0x00, g & 0xff, (g >> 8) & 0xff, 40, 51]).catch(() => {});
+  };
   Trainer.prototype.setTarget = function (w) {
     if (!this.canErg || !this.connected) return Promise.resolve();
     w = Math.max(0, Math.min(2000, Math.round(w)));
@@ -163,6 +169,7 @@
     return this;
   };
   SimTrainer.prototype.setTarget = function (w) { this.target = w; return Promise.resolve(); };
+  SimTrainer.prototype.setSlope = function () { this.target = null; return Promise.resolve(); };
   SimTrainer.prototype.disconnect = async function () { clearInterval(this._timer); this.connected = false; this.canErg = false; this.power = null; this.cad = null; this._samples = []; this.onDisconnect(); };
   SimTrainer.prototype.reconnect = function (mode) { return this.connect(mode); };
 
