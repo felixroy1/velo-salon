@@ -68,6 +68,8 @@ form { display: grid; gap: 14px; }
 .stepper { display: inline-flex; align-items: center; gap: 6px; }
 .stepper button { padding: 8px 0; width: 42px; font-size: 20px; }
 .stepper output { font: 700 24px var(--display); min-width: 62px; text-align: center; }
+.stepper input { flex: none; width: 92px !important; font: 700 22px var(--display); padding: 6px 10px; text-align: center; }
+.stepper input.flash { outline: 3px solid var(--ok); outline-offset: 1px; }
 .ride .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
 .ride .tile.hero { grid-column: auto; }
 .ride .rem { font-size: clamp(64px, 14vw, 130px); color: var(--fg) !important; }
@@ -187,7 +189,12 @@ form { display: grid; gap: 14px; }
           <output id="sVal">0 %</output>
           <button id="sPlus" aria-label="Augmenter la pente de 1 %">+</button>
         </span>
-        <span class="stepper" title="Ajuste toutes les cibles si c'est trop dur ou trop facile">
+        <label class="stepper" title="Ta FTP utilisée pour calculer les cibles. Tape un nouveau chiffre puis Entrée.">
+          <span class="label">FTP</span>
+          <input type="number" id="ftpLive" min="60" max="600" inputmode="numeric" aria-label="FTP en watts">
+          <span class="hint">W</span>
+        </label>
+        <span class="stepper" title="Fait monter ou descendre ta FTP par pas de 5 %">
           <span class="label">Intensité</span>
           <button id="iMinus" aria-label="Baisser l'intensité de 5 %">−</button>
           <output id="iVal">100 %</output>
@@ -315,7 +322,7 @@ form { display: grid; gap: 14px; }
     $('who').hidden = !room;
     if (!room) return;
     $('whoRoom').textContent = `Salle ${room.code}`; $('whoName').textContent = me.name || '';
-    $('whoMode').textContent = mode === 'erg' ? `Sans appli · FTP ${me.ftp} W` : mode === 'read' ? 'Avec mon appli' : '';
+    $('whoMode').textContent = mode === 'erg' ? `Sans appli · FTP ${Math.round((me.ftp || 0) * intensity)} W` : mode === 'read' ? 'Avec mon appli' : '';
     $('whoMode').hidden = !mode;
   }
 
@@ -374,6 +381,7 @@ form { display: grid; gap: 14px; }
     if (mode === 'erg') {
       const f = Number($('fFtp').value);
       if (!(f >= 60 && f <= 600)) { $('modeErr').textContent = 'Entre ta FTP en watts (entre 60 et 600).'; $('modeErr').hidden = false; return; }
+      if (Math.round(f) !== me.ftp) intensity = 1; // nouvelle FTP : intensité remise à 100 %
       me.ftp = Math.round(f);
     }
     saveMe(); updateWho();
@@ -480,7 +488,21 @@ form { display: grid; gap: 14px; }
     if (room) Net.remove(riderPath());
     room = null; trainer = null; if (unsubSess) unsubSess(); updateWho(); show('sJoin');
   });
-  function syncIntensity() { $('iVal').textContent = `${Math.round(intensity * 100)} %`; if (profile) profile.draw(); }
+  // FTP utilisée = FTP de base × intensité ; les boutons Intensité la font varier par pas de 5 %
+  const effFtp = () => Math.round((me.ftp || 0) * intensity);
+  function syncIntensity() {
+    $('iVal').textContent = `${Math.round(intensity * 100)} %`;
+    if (document.activeElement !== $('ftpLive')) $('ftpLive').value = effFtp() || '';
+    updateWho(); if (profile) profile.draw();
+  }
+  function setFtp(v) { // nouveau chiffre tapé : il devient la FTP de base, intensité remise à 100 %
+    v = Math.round(Number(v));
+    if (!(v >= 60 && v <= 600)) { $('ftpLive').value = effFtp(); return; }
+    me.ftp = v; intensity = 1; saveMe(); syncIntensity();
+    $('ftpLive').classList.add('flash'); setTimeout(() => $('ftpLive').classList.remove('flash'), 600);
+  }
+  $('ftpLive').addEventListener('change', (e) => setFtp(e.target.value));
+  $('ftpLive').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
   $('iMinus').addEventListener('click', () => { intensity = Math.max(0.5, Math.round((intensity - 0.05) * 100) / 100); saveMe(); syncIntensity(); });
   $('iPlus').addEventListener('click', () => { intensity = Math.min(1.5, Math.round((intensity + 0.05) * 100) / 100); saveMe(); syncIntensity(); });
   function syncControl() {
@@ -615,7 +637,7 @@ form { display: grid; gap: 14px; }
     if (!room || $('sRide').hidden) return;
     const r = render() || {};
     Net.set(riderPath(), {
-      name: me.name, mode, ftp: mode === 'erg' ? me.ftp : null, erg: mode === 'erg' ? ergOn && !noControl : null,
+      name: me.name, mode, ftp: mode === 'erg' ? effFtp() : null, erg: mode === 'erg' ? ergOn && !noControl : null,
       power: r.pw ?? null, cad: r.cad ?? null, target: r.target ?? null, hr: r.hr ?? null,
       status: r.st, t: Net.TS,
     }).catch(() => {});
