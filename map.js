@@ -356,7 +356,7 @@
     const list = [...this.smooth.map.values()].sort((a, b) => (a.r.isMe ? 1 : 0) - (b.r.isMe ? 1 : 0));
     const tags = [];
     list.forEach((s) => {
-      const r = s.r, q = W.posAt(s.d); const lane = laneFor(r.id);
+      const r = s.r, q = W.posAt(s.d); const lane = r.lane != null ? r.lane : laneFor(r.id);
       const [x, y] = toScr(q.x - Math.sin(q.ang) * lane, q.y + Math.cos(q.ang) * lane);
       if (x < -40 || x > this.w + 40 || y < -40 || y > this.h + 40) return;
       const k = (r.isMe || r.id === this.follow ? 1.3 : 1) * sc;
@@ -428,5 +428,19 @@
     });
   };
 
-  root.Course = { LAP, world, speedFromPower, colorFor, initials, CourseView, MiniMap };
+  // Mode « Groupe » : tout le monde roule ensemble, en peloton, au rythme moyen du groupe.
+  // Chaque coureur garde une place fixe dans le peloton (3 de front, rangées de 3 m).
+  function groupFormation(list, moving, nowP) {
+    if (!list.length) return { list, groupD: 0 };
+    const proj = list.map((r) => r.dist + (moving ? (r.speed / 3.6) * Math.min(Math.max((nowP - r.at) / 1000, 0), 2.5) : 0));
+    const groupD = proj.reduce((a, b) => a + b, 0) / proj.length;
+    const gSpeed = list.reduce((a, r) => a + (r.speed || 0), 0) / list.length;
+    const order = list.slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    const out = order.map((r, k) => Object.assign({}, r, {
+      dist: groupD - Math.floor(k / 3) * 3, lane: [0, -6.5, 6.5][k % 3], speed: gSpeed, at: nowP, ownDist: r.dist,
+    }));
+    return { list: out, groupD, gSpeed };
+  }
+
+  root.Course = { LAP, world, speedFromPower, colorFor, initials, groupFormation, CourseView, MiniMap };
 })(window);

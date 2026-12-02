@@ -53,6 +53,9 @@
 .roombar .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .roombar .seg button { border: none; border-radius: 0; padding: 10px 16px; }
 .roombar .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.seg-dark { display: inline-flex; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; overflow: hidden; }
+.seg-dark button { border: none; border-radius: 0; padding: 6px 12px; background: #1b2430; color: #f2f5f8; font-size: 14px; }
+.seg-dark button[aria-pressed="true"] { background: #4f86d9; color: #0c1628; }
 .app .course { flex: 1; height: clamp(560px, calc(100vh - 190px), 1000px); }
 .invite { display: grid; gap: 14px; }
 .invite .row { display: grid; gap: 4px; }
@@ -140,7 +143,11 @@
       <canvas class="map" id="cMap" aria-label="Vue rapprochée du parcours"></canvas>
       <div class="vignette"></div>
       <div class="c-chip glass"><img src="logo-couleur.png" alt="Triathlon Université de Montréal"><div><b>BOUCLE VAL-DES-PINS</b><span><i class="live-dot"></i><span id="cOnline">0 coureur en ligne</span> · 5,0 km</span></div></div>
-      <div class="c-follow glass"><label for="cFollow">Caméra</label><select id="cFollow"><option value="">Tête de course</option></select></div>
+      <div class="c-follow glass">
+        <span>Mode</span>
+        <div class="seg seg-dark" role="group" aria-label="Mode de la course"><button id="mRace" aria-pressed="true" title="Chacun avance selon sa vitesse">Course</button><button id="mGroup" aria-pressed="false" title="Tout le monde roule ensemble">Groupe</button></div>
+        <label for="cFollow">Caméra</label><select id="cFollow"><option value="">Tête de course</option></select>
+      </div>
       <div class="c-hud">
         <div class="c-me" id="cMe">
           <div class="row">
@@ -154,7 +161,7 @@
           <div class="chartwrap"><canvas id="cProf" aria-label="Profil de la séance"></canvas></div>
         </div>
         <div class="c-dist">
-          <div><span class="lbl">En tête</span><div><b id="cLead" style="font-size:24px">–</b></div></div>
+          <div><span class="lbl" id="cLeadLbl">En tête</span><div><b id="cLead" style="font-size:24px">–</b></div></div>
           <div><span class="lbl">Distance en tête</span><div><b id="cTot">0,00</b><small>km</small></div></div>
         </div>
       </div>
@@ -215,6 +222,7 @@
   const profile = new UI.Profile($('chart'));
   // ---------- Vue Course (carte) : caméra sur la tête de course ou sur un athlète choisi
   let view = store.get('hostView') === 'course' ? 'course' : 'seance';
+  let raceMode = store.get('raceMode') === 'group' ? 'group' : 'race';
   let riders = {}, courseView = null, miniMap = null, cProfile = null, follow = '', lastRankAt = 0, followSig = '';
   const nf = (v, d) => v.toFixed(d).replace('.', ',');
   function setView(v) {
@@ -230,11 +238,19 @@
   $('vSeance').addEventListener('click', () => setView('seance'));
   $('vCourse').addEventListener('click', () => setView('course'));
   $('cFollow').addEventListener('change', (e) => { follow = e.target.value; });
+  function syncRaceMode() { $('mRace').setAttribute('aria-pressed', String(raceMode === 'race')); $('mGroup').setAttribute('aria-pressed', String(raceMode === 'group')); }
+  function setRaceMode(m) { raceMode = m; store.set('raceMode', m); syncRaceMode(); if (online && room) Net.update(sessPath(), { mode: m }).catch(() => {}); }
+  $('mRace').addEventListener('click', () => setRaceMode('race'));
+  $('mGroup').addEventListener('click', () => setRaceMode('group'));
+  syncRaceMode();
   function renderCourse(o) {
     const now = Net.now(), nowP = performance.now();
     const list = Object.entries(riders || {}).filter(([, r]) => r && r.dist != null && r.t && now - r.t < 20000)
       .map(([uid, r]) => ({ id: uid, name: r.name || '?', color: Course.colorFor(r.name || uid), dist: r.dist, speed: r.spd || 0, at: nowP - Math.max(0, now - r.t), isMe: false, watts: r.power }));
-    courseView.setRiders(list, o.moving, follow || null);
+    const grp = raceMode === 'group' ? Course.groupFormation(list, o.moving, nowP) : null;
+    const shown = grp ? grp.list : list;
+    courseView.labels = grp ? 'follow' : 'all'; // peloton serré : seulement le nom de l'athlète suivi
+    courseView.setRiders(shown, o.moving, follow || null);
     $('cOnline').textContent = `${list.length} coureur${list.length > 1 ? 's' : ''} en ligne`;
     // liste « Caméra » mise à jour quand les athlètes changent
     const sig = list.map((r) => r.id + r.name).sort().join('|');
@@ -253,12 +269,14 @@
     const nx = W && !o.done ? W.segments[o.i + 1] : null;
     $('cNext').textContent = nx ? `${segLabel(nx)} · ${pctText(nx)} · dans ${fmt(o.rem)}` : (W ? 'Fin de la séance' : '–');
     $('cTime').textContent = fmt(o.t); if (cProfile && W) cProfile.cursor(o.t);
-    const order = list.slice().sort((a, b) => b.dist - a.dist); const lead = order[0];
-    const ld = lead ? lead.dist : 0;
-    $('cLead').textContent = lead ? lead.name : '–';
+    const order = grp ? list.slice().sort((a, b) => (b.watts || 0) - (a.watts || 0)) : list.slice().sort((a, b) => b.dist - a.dist); const lead = order[0];
+    const ld = grp ? grp.groupD : lead ? lead.dist : 0;
+    $('cLeadLbl').textContent = grp ? 'Mode' : 'En tête';
+    $('cLead').textContent = grp ? 'Groupe · tous ensemble' : lead ? lead.name : '–';
     $('cTot').textContent = nf(ld / 1000, 2);
     if (performance.now() - lastRankAt > 500) {
-      lastRankAt = performance.now(); miniMap.draw(list, follow || (lead && lead.id));
+      lastRankAt = performance.now(); miniMap.draw(shown, follow || (lead && lead.id));
+      document.querySelector('#courseSec .c-rank-h b').textContent = grp ? 'GROUPE · WATTS' : 'CLASSEMENT';
       $('cRankTxt').textContent = `${order.length} coureur${order.length > 1 ? 's' : ''}`;
       $('cRows').innerHTML = order.length ? order.map((r, j) => `<div class="rk${r.id === follow ? ' me' : ''}"><span class="p">${j + 1}</span><span class="av" style="background:${r.color}">${escapeHtml(Course.initials(r.name))}</span><span class="nm">${escapeHtml(r.name)}</span><span class="v">${r.watts ?? '–'}</span><span class="v">${nf(r.speed || 0, 1)}</span></div>`).join('')
         : '<p style="color:#9fb0c0;padding:8px">Les athlètes apparaîtront ici dès qu’ils rouleront.</p>';
@@ -272,8 +290,8 @@
   // ---------- Publication vers les athlètes
   function publish(full) {
     if (!online || !room) return;
-    const p = full ? Net.set(sessPath(), Object.assign({}, sess, { workout: W }))
-                   : Net.update(sessPath(), { state: sess.state, startAt: sess.startAt, pausedElapsed: sess.pausedElapsed });
+    const p = full ? Net.set(sessPath(), Object.assign({}, sess, { workout: W, mode: raceMode }))
+                   : Net.update(sessPath(), { state: sess.state, startAt: sess.startAt, pausedElapsed: sess.pausedElapsed, mode: raceMode });
     p.catch((e) => showNotice(`La salle n'a pas pu être mise à jour (${escapeHtml(e.message)}).`, true));
   }
 

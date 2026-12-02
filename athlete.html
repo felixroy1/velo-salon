@@ -364,13 +364,15 @@ form { display: grid; gap: 14px; }
   }
   $('vCourse').addEventListener('click', () => setView('course'));
   $('vSeance').addEventListener('click', () => setView('seance'));
-  function courseRiders(now) {
+  function courseRiders(now, moving) {
     const nowP = performance.now(); const list = [];
     list.push({ id: Net.uid, name: me.name || 'Moi', color: '#1d6abf', dist: myDist, speed: mySpeed, at: nowP, isMe: true, watts: null });
     Object.entries(others || {}).forEach(([uid, r]) => {
       if (uid === Net.uid || !r || r.dist == null || !r.t || now - r.t > 20000) return;
       list.push({ id: uid, name: r.name || '?', color: Course.colorFor(r.name || uid), dist: r.dist, speed: r.spd || 0, at: nowP - Math.max(0, now - r.t), isMe: false, watts: r.power });
     });
+    // mode Groupe choisi par l'hôte : tout le monde roule ensemble
+    if (sess && sess.mode === 'group') return Course.groupFormation(list, moving, nowP).list;
     return list;
   }
   const softReset = () => { soft.on = true; soft.level = null; soft.lowSince = 0; soft.last = 0; };
@@ -744,9 +746,11 @@ form { display: grid; gap: 14px; }
   }
 
   function renderCourse(now, o) {
-    const list = courseRiders(now);
+    const group = !!(sess && sess.mode === 'group');
+    const list = courseRiders(now, o.running);
     courseView.setRiders(list, o.running, Net.uid);
-    const lap = ((myDist % Course.LAP) + Course.LAP) % Course.LAP, toLine = Math.round(Course.LAP - lap);
+    const shownMe = list.find((r) => r.isMe); const posD = shownMe ? shownMe.dist : myDist;
+    const lap = ((posD % Course.LAP) + Course.LAP) % Course.LAP, toLine = Math.round(Course.LAP - lap);
     $('cLine').textContent = toLine >= 1000 ? `${nf(toLine / 1000, 1)} km avant la ligne` : `Ligne d’arrivée dans ${toLine} m`;
     $('cOnline').textContent = `${list.length} coureur${list.length > 1 ? 's' : ''} en ligne`;
     $('cMe').style.setProperty('--zc', o.done ? 'var(--z3)' : zVar(o.z));
@@ -772,9 +776,11 @@ form { display: grid; gap: 14px; }
     if (performance.now() - lastRankAt > 500) { // classement et minicarte 2 fois par seconde
       lastRankAt = performance.now();
       miniMap.draw(list, Net.uid);
-      const order = list.slice().sort((a, b) => b.dist - a.dist); const k = order.findIndex((r) => r.isMe);
+      const wOf = (r) => (r.isMe ? o.pw : r.watts) || 0;
+      const order = group ? list.slice().sort((a, b) => wOf(b) - wOf(a)) : list.slice().sort((a, b) => b.dist - a.dist); const k = order.findIndex((r) => r.isMe);
       const from = Math.max(0, k - 5), to = Math.min(order.length, k + 6);
-      $('cRankTxt').textContent = `${k + 1} / ${order.length}`;
+      document.querySelector('#courseView .c-rank-h b').textContent = group ? 'GROUPE · WATTS' : 'CLASSEMENT';
+      $('cRankTxt').textContent = group ? `${order.length} coureur${order.length > 1 ? 's' : ''}` : `${k + 1} / ${order.length}`;
       $('cRows').innerHTML = order.slice(from, to).map((r, j) => `<div class="rk${r.isMe ? ' me' : ''}"><span class="p">${from + j + 1}</span><span class="av" style="background:${r.isMe ? '#1d6abf' : r.color}">${escapeHtml(Course.initials(r.name))}</span><span class="nm">${escapeHtml(r.isMe ? r.name + ' (toi)' : r.name)}</span><span class="v">${r.isMe ? (o.pw ?? '–') : (r.watts ?? '–')}</span><span class="v">${nf(r.speed || 0, 1)}</span></div>`).join('');
     }
   }
