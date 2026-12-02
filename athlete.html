@@ -269,8 +269,9 @@ form { display: grid; gap: 14px; }
               <div class="chartwrap"><canvas id="cProf" aria-label="Profil de la séance avec ta position"></canvas></div>
             </div>
             <div class="c-dist">
+              <div><span class="lbl">Km parcourus</span><div><b id="cTot">0,00</b><small>km</small></div></div>
+              <div><span class="lbl">Watts moyens</span><div><b id="cAvg">–</b><small>W</small></div></div>
               <div><span class="lbl">Vitesse</span><div><b id="cSpd">0,0</b><small>km/h</small></div></div>
-              <div><span class="lbl">Distance totale</span><div><b id="cTot">0,00</b><small>km</small></div></div>
             </div>
           </div>
         </div>
@@ -350,6 +351,7 @@ form { display: grid; gap: 14px; }
   // ---------- Vue Course : distance virtuelle à partir des watts, autres coureurs de la salle
   let view = me.view === 'seance' ? 'seance' : 'course';
   let others = {}, unsubRiders = null, courseView = null, miniMap = null, cProfile = null;
+  let avgSum = 0, avgTime = 0; // watts moyens de la séance (pendant qu'elle roule)
   let myDist = 0, mySpeed = 0, distSession = null, lastDistAt = 0, lastRankAt = 0;
   const nf = (v, d) => v.toFixed(d).replace('.', ',');
   function setView(v) {
@@ -729,7 +731,8 @@ form { display: grid; gap: 14px; }
       if (profile && view !== 'course') profile.cursor(t);
       // --- distance virtuelle (remise à zéro à chaque nouveau départ)
       const nowP = performance.now(); const dtD = lastDistAt ? Math.min((nowP - lastDistAt) / 1000, 1) : 0; lastDistAt = nowP;
-      if (sess && sess.startAt && sess.startAt !== distSession && running) { distSession = sess.startAt; myDist = 0; }
+      if (sess && sess.startAt && sess.startAt !== distSession && running) { distSession = sess.startAt; myDist = 0; avgSum = 0; avgTime = 0; }
+      if (running && pw != null) { avgSum += pw * dtD; avgTime += dtD; }
       const vNow = running && pw != null ? Course.speedFromPower(pw) : 0;
       mySpeed += (vNow - mySpeed) * Math.min(1, dtD * 2); if (!running) mySpeed = 0;
       if (running) myDist += (mySpeed / 3.6) * dtD;
@@ -774,6 +777,7 @@ form { display: grid; gap: 14px; }
     $('cTime').textContent = fmt(o.t);
     if (cProfile) cProfile.cursor(o.t);
     $('cSpd').textContent = nf(mySpeed, 1);
+    $('cAvg').textContent = avgTime >= 1 ? Math.round(avgSum / avgTime) : '–';
     $('cTot').textContent = nf(myDist / 1000, 2);
     if (performance.now() - lastRankAt > 500) { // classement et minicarte 2 fois par seconde
       lastRankAt = performance.now();
