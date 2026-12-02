@@ -170,7 +170,8 @@
       <div class="mini"><canvas id="cMini" aria-label="Carte complète de la boucle de 5 km"></canvas><span class="mini-tag">BOUCLE · 5,0 KM</span></div>
       <div class="c-rank">
         <div class="c-rank-h"><b>CLASSEMENT</b><span id="cRankTxt"></span></div>
-        <div class="rk hd"><span>#</span><span></span><span>COUREUR</span><span style="text-align:right">W</span><span style="text-align:right">KM/H</span></div>
+        <div style="display:flex;justify-content:flex-end;padding:0 8px 6px"><div class="seg seg-dark" role="group" aria-label="Unité du classement"><button id="uW" aria-pressed="true">Watts</button><button id="uP" aria-pressed="false">% FTP</button></div></div>
+        <div class="rk hd"><span>#</span><span></span><span>COUREUR</span><span style="text-align:right" id="cUnitHd">W</span><span style="text-align:right">KM/H</span></div>
         <div id="cRows"></div>
       </div>
     </div>
@@ -223,6 +224,7 @@
   // ---------- Vue Course (carte) : caméra sur la tête de course ou sur un athlète choisi
   let view = store.get('hostView') === 'course' ? 'course' : 'seance';
   let raceMode = store.get('raceMode') === 'group' ? 'group' : 'race';
+  let rankUnit = store.get('hostRankUnit') === 'pct' ? 'pct' : 'w';
   let riders = {}, courseView = null, miniMap = null, cProfile = null, follow = '', lastRankAt = 0, followSig = '';
   const nf = (v, d) => v.toFixed(d).replace('.', ',');
   function setView(v) {
@@ -243,10 +245,15 @@
   $('mRace').addEventListener('click', () => setRaceMode('race'));
   $('mGroup').addEventListener('click', () => setRaceMode('group'));
   syncRaceMode();
+  function syncUnit() { $('uW').setAttribute('aria-pressed', String(rankUnit === 'w')); $('uP').setAttribute('aria-pressed', String(rankUnit === 'pct')); $('cUnitHd').textContent = rankUnit === 'pct' ? '% FTP' : 'W'; lastRankAt = 0; }
+  $('uW').addEventListener('click', () => { rankUnit = 'w'; store.set('hostRankUnit', 'w'); syncUnit(); });
+  $('uP').addEventListener('click', () => { rankUnit = 'pct'; store.set('hostRankUnit', 'pct'); syncUnit(); });
+  syncUnit();
+  const unitVal = (r) => (r.watts == null ? '–' : rankUnit === 'pct' ? (r.ftp ? Math.round((r.watts / r.ftp) * 100) + '%' : '–') : r.watts);
   function renderCourse(o) {
     const now = Net.now(), nowP = performance.now();
     const list = Object.entries(riders || {}).filter(([, r]) => r && r.dist != null && r.t && now - r.t < 20000)
-      .map(([uid, r]) => ({ id: uid, name: r.name || '?', color: Course.colorFor(r.name || uid), dist: r.dist, speed: r.spd || 0, at: nowP - Math.max(0, now - r.t), isMe: false, watts: r.power }));
+      .map(([uid, r]) => ({ id: uid, name: r.name || '?', color: Course.colorFor(r.name || uid), dist: r.dist, speed: r.spd || 0, at: nowP - Math.max(0, now - r.t), isMe: false, watts: r.power, ftp: r.ftp }));
     const grp = raceMode === 'group' ? Course.groupFormation(list, o.moving, nowP) : null;
     const shown = grp ? grp.list : list;
     courseView.labels = grp ? 'follow' : 'all'; // peloton serré : seulement le nom de l'athlète suivi
@@ -269,16 +276,17 @@
     const nx = W && !o.done ? W.segments[o.i + 1] : null;
     $('cNext').textContent = nx ? `${segLabel(nx)} · ${pctText(nx)} · dans ${fmt(o.rem)}` : (W ? 'Fin de la séance' : '–');
     $('cTime').textContent = fmt(o.t); if (cProfile && W) cProfile.cursor(o.t);
-    const order = grp ? list.slice().sort((a, b) => (b.watts || 0) - (a.watts || 0)) : list.slice().sort((a, b) => b.dist - a.dist); const lead = order[0];
+    const rel = (r) => (rankUnit === 'pct' && r.ftp ? (r.watts || 0) / r.ftp : (r.watts || 0)); // en mode Groupe : tri selon l'unité choisie
+    const order = grp ? list.slice().sort((a, b) => rel(b) - rel(a)) : list.slice().sort((a, b) => b.dist - a.dist); const lead = order[0];
     const ld = grp ? grp.groupD : lead ? lead.dist : 0;
     $('cLeadLbl').textContent = grp ? 'Mode' : 'En tête';
     $('cLead').textContent = grp ? 'Groupe · tous ensemble' : lead ? lead.name : '–';
     $('cTot').textContent = nf(ld / 1000, 2);
     if (performance.now() - lastRankAt > 500) {
       lastRankAt = performance.now(); miniMap.draw(shown, follow || (lead && lead.id));
-      document.querySelector('#courseSec .c-rank-h b').textContent = grp ? 'GROUPE · WATTS' : 'CLASSEMENT';
+      document.querySelector('#courseSec .c-rank-h b').textContent = grp ? (rankUnit === 'pct' ? 'GROUPE · % FTP' : 'GROUPE · WATTS') : 'CLASSEMENT';
       $('cRankTxt').textContent = `${order.length} coureur${order.length > 1 ? 's' : ''}`;
-      $('cRows').innerHTML = order.length ? order.map((r, j) => `<div class="rk${r.id === follow ? ' me' : ''}"><span class="p">${j + 1}</span><span class="av" style="background:${r.color}">${escapeHtml(Course.initials(r.name))}</span><span class="nm">${escapeHtml(r.name)}</span><span class="v">${r.watts ?? '–'}</span><span class="v">${nf(r.speed || 0, 1)}</span></div>`).join('')
+      $('cRows').innerHTML = order.length ? order.map((r, j) => `<div class="rk${r.id === follow ? ' me' : ''}"><span class="p">${j + 1}</span><span class="av" style="background:${r.color}">${escapeHtml(Course.initials(r.name))}</span><span class="nm">${escapeHtml(r.name)}</span><span class="v">${unitVal(r)}</span><span class="v">${nf(r.speed || 0, 1)}</span></div>`).join('')
         : '<p style="color:#9fb0c0;padding:8px">Les athlètes apparaîtront ici dès qu’ils rouleront.</p>';
     }
   }

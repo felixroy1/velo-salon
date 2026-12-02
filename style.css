@@ -148,7 +148,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .course .c-rank-h { display: flex; justify-content: space-between; align-items: center; height: 44px; padding: 0 8px; }
 .course .c-rank-h b { font: 700 20px var(--display); letter-spacing: .1em; }
 .course .c-rank-h span { font: 600 17px var(--display); color: #9fb0c0; }
-.course .rk { display: grid; grid-template-columns: 26px 34px minmax(0, 1fr) 50px 58px; align-items: center; gap: 8px; height: 44px; padding: 0 8px; border-radius: 10px; margin-bottom: 2px; }
+.course .rk { display: grid; grid-template-columns: 26px 34px minmax(0, 1fr) 60px 56px; align-items: center; gap: 8px; height: 44px; padding: 0 8px; border-radius: 10px; margin-bottom: 2px; }
 .course .rk.hd { height: 22px; font: 600 11px var(--body); letter-spacing: .12em; color: #9fb0c0; }
 .course .rk:nth-child(even):not(.hd) { background: rgba(255,255,255,.045); }
 .course .rk.me { background: #1d6abf !important; }
