@@ -50,6 +50,10 @@
 .empty h2 { font-size: clamp(28px, 4vw, 40px); }
 .drop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--overlay); border: 4px dashed var(--accent); font: 700 40px var(--display); }
 
+/* plein écran : palette sombre, pour éviter le blanc autour de la carte et de la séance */
+:root:fullscreen { --bg: #0f141a; --surface: #141b23; --surface-2: #1b2430; --line: #26303b; --fg: #f2f5f8; --muted: #9fb0c0; --heading: #f2f5f8; --accent: #4f86d9; --accent-fg: #0c1628; --brand2: #6b9be3; --overlay: rgba(15, 20, 26, 0.94); color-scheme: dark; }
+:root:-webkit-full-screen { --bg: #0f141a; --surface: #141b23; --surface-2: #1b2430; --line: #26303b; --fg: #f2f5f8; --muted: #9fb0c0; --heading: #f2f5f8; --accent: #4f86d9; --accent-fg: #0c1628; --brand2: #6b9be3; --overlay: rgba(15, 20, 26, 0.94); color-scheme: dark; }
+:root:fullscreen body, :root:-webkit-full-screen body { background: var(--bg); color: var(--fg); }
 .roombar .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .roombar .seg button { border: none; border-radius: 0; padding: 10px 16px; }
 .roombar .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
