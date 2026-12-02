@@ -266,7 +266,7 @@ form { display: grid; gap: 14px; }
         <div class="stage">
           <canvas class="map" id="cMap" aria-label="Vue rapprochée du parcours autour de ta position"></canvas>
           <div class="vignette"></div>
-          <div class="c-chip glass"><img src="logo-couleur.png" alt="Triathlon Université de Montréal"><div><b>BOUCLE VAL-DES-PINS</b><span><i class="live-dot"></i><span id="cOnline">1 coureur en ligne</span> · 5,0 km</span></div></div>
+          <div class="c-chip glass"><img src="logo-couleur.png" alt="Triathlon Université de Montréal"><div><b id="cName">BOUCLE VAL-DES-PINS</b><span><i class="live-dot"></i><span id="cOnline">1 coureur en ligne</span> · <span id="cKm">5,0 km</span></span></div></div>
           <div class="c-line glass"><span class="flag"></span><span id="cLine">5,0 km avant la ligne</span></div>
           <div class="c-hud">
             <div class="c-me" id="cMe">
@@ -290,7 +290,8 @@ form { display: grid; gap: 14px; }
           </div>
         </div>
         <div class="side">
-          <div class="mini"><canvas id="cMini" aria-label="Carte complète de la boucle de 5 km"></canvas><span class="mini-tag">BOUCLE · 5,0 KM</span></div>
+          <div class="mini" id="cMiniBox"><canvas id="cMini" aria-label="Carte complète du parcours"></canvas><span class="mini-tag" id="cMiniTag">BOUCLE · 5,0 KM</span></div>
+          <div class="elev" id="cElevBox" hidden><div class="elev-h"><b>DÉNIVELÉ</b><span id="cElevTxt">–</span></div><canvas id="cElev" aria-label="Profil de dénivelé avec la position"></canvas></div>
           <div class="c-rank">
             <div class="c-rank-h"><b>CLASSEMENT</b><span id="cRankTxt"></span></div>
             <div class="rk hd"><span>#</span><span></span><span>COUREUR</span><span style="text-align:right">W</span><span style="text-align:right">KM/H</span></div>
@@ -364,7 +365,16 @@ form { display: grid; gap: 14px; }
   let wasRunning = false;
   // ---------- Vue Course : distance virtuelle à partir des watts, autres coureurs de la salle
   let view = me.view === 'seance' ? 'seance' : 'course';
-  let others = {}, unsubRiders = null, courseView = null, miniMap = null, cProfile = null;
+  let others = {}, unsubRiders = null, courseView = null, miniMap = null, cProfile = null, elevChart = null, shownCourse = null;
+  const courseId = () => (sess && sess.map) || 'valdespins'; // parcours choisi par l'hôte
+  function applyCourse() { // met la carte, la minicarte et les étiquettes au parcours choisi
+    const id = courseId(); if (id === shownCourse || !courseView) return;
+    shownCourse = id; const C = Course.get(id);
+    courseView.setCourse(id); miniMap.setCourse(id);
+    $('cMiniBox').style.aspectRatio = `${C.vb.w} / ${C.vb.h}`;
+    $('cName').textContent = C.name.toUpperCase(); $('cKm').textContent = `${nf(C.km, 1)} km`; $('cMiniTag').textContent = `BOUCLE · ${nf(C.km, 1)} KM`;
+    $('cElevBox').hidden = !Course.world(id).elev;
+  }
   let avgSum = 0, avgTime = 0; // watts moyens de la séance (pendant qu'elle roule)
   let myDist = 0, mySpeed = 0, distSession = null, lastDistAt = 0, lastRankAt = 0;
   const nf = (v, d) => v.toFixed(d).replace('.', ',');
@@ -373,7 +383,7 @@ form { display: grid; gap: 14px; }
     $('vCourse').setAttribute('aria-pressed', String(v === 'course')); $('vSeance').setAttribute('aria-pressed', String(v !== 'course'));
     $('ergView').classList.toggle('as-course', v === 'course');
     if (v === 'course' && !$('sRide').hidden && mode === 'erg') {
-      if (!courseView) { courseView = new Course.CourseView($('cMap')); miniMap = new Course.MiniMap($('cMini'), 'logo-couleur.png'); cProfile = new UI.Profile($('cProf'), { yLabel: (p) => `${Math.round(p * me.ftp * intensity)} W` }); }
+      if (!courseView) { courseView = new Course.CourseView($('cMap')); miniMap = new Course.MiniMap($('cMini'), 'logo-couleur.png'); elevChart = new Course.ElevChart($('cElev')); cProfile = new UI.Profile($('cProf'), { yLabel: (p) => `${Math.round(p * me.ftp * intensity)} W` }); }
       courseView.start(); requestAnimationFrame(() => cProfile.set(W));
     } else if (courseView) courseView.stop();
     if (v !== 'course' && profile) requestAnimationFrame(() => profile.set(W));
@@ -762,7 +772,8 @@ form { display: grid; gap: 14px; }
       const nowP = performance.now(); const dtD = lastDistAt ? Math.min((nowP - lastDistAt) / 1000, 1) : 0; lastDistAt = nowP;
       if (sess && sess.startAt && sess.startAt !== distSession && running) { distSession = sess.startAt; myDist = 0; avgSum = 0; avgTime = 0; }
       if (running && pw != null) { avgSum += pw * dtD; avgTime += dtD; }
-      const vNow = running && pw != null ? Course.speedFromPower(pw) : 0;
+      const ev = typeof Course !== 'undefined' ? Course.elevAt(courseId(), myDist) : null; // pente du parcours
+      const vNow = running && (pw != null || (ev && ev.grade < 0)) ? Course.speedFromPower(pw || 0, 83, ev ? ev.grade : 0) : 0;
       mySpeed += (vNow - mySpeed) * Math.min(1, dtD * 2); if (!running) mySpeed = 0;
       if (running) myDist += (mySpeed / 3.6) * dtD;
       if (view === 'course' && courseView) renderCourse(now, { t, i, s, rem, pNow, started, done, total, pw, running, z: s ? zoneOf(segAvg(s)) : null });
@@ -780,11 +791,12 @@ form { display: grid; gap: 14px; }
   }
 
   function renderCourse(now, o) {
-    const group = !!(sess && sess.mode === 'group');
+    applyCourse();
+    const group = !!(sess && sess.mode === 'group'); const LAPM = Course.get(courseId()).lap;
     const list = courseRiders(now, o.running);
     courseView.setRiders(list, o.running, Net.uid);
     const shownMe = list.find((r) => r.isMe); const posD = shownMe ? shownMe.dist : myDist;
-    const lap = ((posD % Course.LAP) + Course.LAP) % Course.LAP, toLine = Math.round(Course.LAP - lap);
+    const lap = ((posD % LAPM) + LAPM) % LAPM, toLine = Math.round(LAPM - lap);
     $('cLine').textContent = toLine >= 1000 ? `${nf(toLine / 1000, 1)} km avant la ligne` : `Ligne d’arrivée dans ${toLine} m`;
     $('cOnline').textContent = `${list.length} coureur${list.length > 1 ? 's' : ''} en ligne`;
     $('cMe').style.setProperty('--zc', o.done ? 'var(--z3)' : zVar(o.z));
@@ -811,6 +823,8 @@ form { display: grid; gap: 14px; }
     if (performance.now() - lastRankAt > 500) { // classement et minicarte 2 fois par seconde
       lastRankAt = performance.now();
       miniMap.draw(list, Net.uid);
+      const e = Course.elevAt(courseId(), posD);
+      if (e) { elevChart.draw(courseId(), posD); $('cElevTxt').textContent = `${Math.round(e.alt)} m · ${e.grade >= 0.05 ? '+' : e.grade <= -0.05 ? '−' : ''}${nf(Math.abs(e.grade), 1)} %`; }
       const wOf = (r) => (r.isMe ? o.pw : r.watts) || 0;
       const order = group ? list.slice().sort((a, b) => wOf(b) - wOf(a)) : list.slice().sort((a, b) => b.dist - a.dist); const k = order.findIndex((r) => r.isMe);
       const from = Math.max(0, k - 5), to = Math.min(order.length, k + 6);

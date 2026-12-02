@@ -170,3 +170,8 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
   .course .c-line { top: 70px; font-size: 15px; }
   .course .c-follow { top: auto; bottom: 12px; }
 }
+.course .elev { flex: none; height: 106px; padding: 6px 12px 4px; background: #141b23; border-bottom: 1px solid #26303b; display: grid; grid-template-rows: 22px 74px; overflow: hidden; }
+.course .elev-h { display: flex; justify-content: space-between; align-items: baseline; }
+.course .elev-h b { font: 700 16px var(--display); letter-spacing: .12em; }
+.course .elev-h span { font: 600 16px var(--display); color: #b4c2d0; letter-spacing: .04em; }
+.course .elev canvas { width: 100%; height: 74px; display: block; }
