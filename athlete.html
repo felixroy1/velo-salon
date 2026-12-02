@@ -422,7 +422,8 @@ form { display: grid; gap: 14px; }
   $('fCode').value = (qs.get('salle') || store.get('lastCode') || '').toUpperCase();
   $('fName').value = me.name || '';
   const pins = store.json('pins') || {};
-  if (pins[$('fCode').value]) $('fPin').value = pins[$('fCode').value];
+  if (qs.get('pin')) $('fPin').value = qs.get('pin'); // lien d'invitation avec PIN inclus
+  else if (pins[$('fCode').value]) $('fPin').value = pins[$('fCode').value];
   const netReady = Net.init().catch((e) => { throw e; });
 
   $('joinForm').addEventListener('submit', async (e) => {
@@ -507,7 +508,8 @@ form { display: grid; gap: 14px; }
     } else $('connectBtn').disabled = false;
   }
   $('copyHere').addEventListener('click', () => {
-    const link = location.origin + location.pathname.replace(/athlete\.html$/, '') + '?salle=' + encodeURIComponent((room && room.code) || $('fCode').value);
+    const c = (room && room.code) || $('fCode').value; const pn = pins[c] || $('fPin').value;
+    const link = location.origin + location.pathname.replace(/athlete\.html$/, '') + '?salle=' + encodeURIComponent(c) + (pn ? '&pin=' + encodeURIComponent(pn) : '');
     const ok = () => { $('copyMsg').hidden = false; $('copyMsg').textContent = 'Lien copié : colle-le dans Bluefy.'; };
     (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(ok, () => { $('copyMsg').hidden = false; $('copyMsg').textContent = 'Lien à copier : ' + link; });
   });
@@ -829,6 +831,8 @@ form { display: grid; gap: 14px; }
   if ($('fCode').value && $('fPin').value && $('fName').value && qs.get('salle')) {
     // l'athlète clique quand même sur « Entrer » : rien d'automatique, pour éviter les surprises
     $('joinBtn').focus();
+  } else if ($('fCode').value && $('fPin').value) {
+    $('fName').focus(); // code et PIN déjà remplis par le lien : il ne reste que le prénom
   }
 })();
 </script>

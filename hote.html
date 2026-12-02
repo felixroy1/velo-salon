@@ -180,7 +180,7 @@
 <dialog id="inviteDlg">
   <div class="invite">
     <h2>Inviter les athlètes</h2>
-    <div class="row"><span class="label">Lien à coller dans le chat Meet</span><span class="val" id="invLink"></span></div>
+    <div class="row"><span class="label">Lien à coller dans le chat Meet (code de la salle et PIN inclus)</span><span class="val" id="invLink"></span></div>
     <div class="row"><span class="label">PIN</span><span class="val pin" id="invPin"></span></div>
     <div class="row"><span class="label">Code hôte · secret, pour reprendre la salle sur un autre appareil</span>
       <span><span class="val" id="invHost">••••-••••</span> <button class="link" id="showHost">Afficher</button></span></div>
@@ -484,7 +484,8 @@
   }
 
   // ---------- Invitation
-  const inviteLink = () => new URL('./?salle=' + room.code + (Net.TEST ? '&test' : ''), location.href).href;
+  // lien d'invitation complet : code de la salle + PIN (l'athlète n'a plus qu'à écrire son prénom)
+  const inviteLink = () => new URL('./?salle=' + room.code + '&pin=' + encodeURIComponent(room.pin) + (Net.TEST ? '&test' : ''), location.href).href;
   function fillInvite() { $('invLink').textContent = inviteLink(); $('invPin').textContent = room.pin; $('invHost').textContent = '••••-••••'; $('showHost').textContent = 'Afficher'; }
   $('showHost').addEventListener('click', () => {
     const hidden = $('invHost').textContent.includes('•');
