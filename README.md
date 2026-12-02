@@ -11,6 +11,8 @@ Site : https://felixroy1.github.io/velo-salon/
 | `tableau.html` | Hôte (privé) | Watts et cadence de chaque athlète en direct. À ouvrir dans une autre fenêtre, non partagée. |
 | `athlete.html` | Athlètes | Rejoindre avec code + PIN, puis : **avec appli** (lecture seule des watts, l'appli garde le contrôle) ou **sans appli** (la page pilote le home trainer en ERG selon la FTP). |
 
+Vue **Course** (hôte et athlètes) : boucle virtuelle de 5 km, vitesse et distance calculées à partir des watts, minicarte et classement (`map.js`).
+
 Fichiers : `workout.js` (lecture .zwo/.erg/.mrc/.fit), `ui.js` (affichage partagé), `net.js` (Firebase), `ble.js` (Bluetooth FTMS / Cycling Power + simulateur), `config.js` (projet Firebase), `database.rules.json` (règles de sécurité à coller dans la console Firebase).
 
 **Tester sans réseau ni vélo** : ajouter `?test` à l'adresse des trois pages (ex. `?test` sur l'accueil) dans le même navigateur, et choisir « Tester sans vélo (simulateur) ».

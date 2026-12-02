@@ -50,6 +50,10 @@
 .empty h2 { font-size: clamp(28px, 4vw, 40px); }
 .drop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--overlay); border: 4px dashed var(--accent); font: 700 40px var(--display); }
 
+.roombar .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.roombar .seg button { border: none; border-radius: 0; padding: 10px 16px; }
+.roombar .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.app .course { flex: 1; height: clamp(560px, calc(100vh - 190px), 1000px); }
 .invite { display: grid; gap: 14px; }
 .invite .row { display: grid; gap: 4px; }
 .invite .val { font: 700 22px var(--display); letter-spacing: .04em; word-break: break-all; }
@@ -92,6 +96,9 @@
     <span class="chip" id="ridersChip">Connexion…</span>
     <span class="sp"></span>
     <button id="inviteBtn" disabled>Inviter les athlètes</button>
+    <div class="seg" role="group" aria-label="Vue">
+      <button id="vSeance" aria-pressed="true">Séance</button><button id="vCourse" aria-pressed="false">Course</button>
+    </div>
     <a class="btn" id="boardLink" href="tableau.html" target="_blank" rel="noopener">Tableau des watts ↗</a>
   </div>
 
@@ -127,6 +134,41 @@
       <span>Restant<b id="left">0:00</b></span>
     </div>
   </section>
+
+  <section class="course" id="courseSec" hidden>
+    <div class="stage">
+      <canvas class="map" id="cMap" aria-label="Vue rapprochée du parcours"></canvas>
+      <div class="vignette"></div>
+      <div class="c-chip glass"><img src="logo-couleur.png" alt="Triathlon Université de Montréal"><div><b>BOUCLE VAL-DES-PINS</b><span><i class="live-dot"></i><span id="cOnline">0 coureur en ligne</span> · 5,0 km</span></div></div>
+      <div class="c-follow glass"><label for="cFollow">Caméra</label><select id="cFollow"><option value="">Tête de course</option></select></div>
+      <div class="c-hud">
+        <div class="c-me" id="cMe">
+          <div class="row">
+            <div><span class="lbl" id="cNowLbl">Intervalle</span><div class="big-w" id="cPctBig">–</div></div>
+            <div><span class="lbl" style="display:block;text-align:right" id="cRemLbl">Reste</span><div class="c-remain" id="cRem">0:00</div></div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="zchip" id="cZone">–</span><span style="color:#b4c2d0">% de la FTP de chacun</span></div>
+        </div>
+        <div class="c-prof">
+          <div class="top"><span><span class="lbl">Suivant</span>&nbsp; <span id="cNext">–</span></span><span><span class="lbl">Temps total</span>&nbsp; <b id="cTime">0:00</b></span></div>
+          <div class="chartwrap"><canvas id="cProf" aria-label="Profil de la séance"></canvas></div>
+        </div>
+        <div class="c-dist">
+          <div><span class="lbl">En tête</span><div><b id="cLead" style="font-size:24px">–</b></div></div>
+          <div><span class="lbl" id="cLapLbl">Tour · T1</span><div><b id="cLapD">0,00</b><small>/ 5,00 km</small></div><div class="bar"><div id="cBar"></div></div></div>
+          <div><span class="lbl">Distance en tête</span><div><b id="cTot">0,00</b><small>km</small></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="mini"><canvas id="cMini" aria-label="Carte complète de la boucle de 5 km"></canvas><span class="mini-tag">BOUCLE · 5,0 KM</span></div>
+      <div class="c-rank">
+        <div class="c-rank-h"><b>CLASSEMENT</b><span id="cRankTxt"></span></div>
+        <div class="rk hd"><span>#</span><span></span><span>COUREUR</span><span style="text-align:right">W</span><span style="text-align:right">KM/H</span></div>
+        <div id="cRows"></div>
+      </div>
+    </div>
+  </section>
 </div>
 
 <dialog id="inviteDlg">
@@ -157,6 +199,7 @@
 <script src="workout.js"></script>
 <script src="ui.js"></script>
 <script src="net.js"></script>
+<script src="map.js"></script>
 <script>
 (function () {
   'use strict';
@@ -171,6 +214,58 @@
   let sess = { state: 'idle', startAt: 0, pausedElapsed: 0 };
   let room = null, online = false, unsubRiders = null;
   const profile = new UI.Profile($('chart'));
+  // ---------- Vue Course (carte) : caméra sur la tête de course ou sur un athlète choisi
+  let view = store.get('hostView') === 'course' ? 'course' : 'seance';
+  let riders = {}, courseView = null, miniMap = null, cProfile = null, follow = '', lastRankAt = 0, followSig = '';
+  const nf = (v, d) => v.toFixed(d).replace('.', ',');
+  function setView(v) {
+    view = v; store.set('hostView', v);
+    $('vSeance').setAttribute('aria-pressed', String(v !== 'course')); $('vCourse').setAttribute('aria-pressed', String(v === 'course'));
+    $('courseSec').hidden = v !== 'course';
+    $('mainSec').hidden = v === 'course' || !W; $('profileSec').hidden = v === 'course' || !W; $('emptyState').hidden = v === 'course' || !!W;
+    if (v === 'course') {
+      if (!courseView) { courseView = new Course.CourseView($('cMap'), { labels: 'all' }); miniMap = new Course.MiniMap($('cMini'), 'logo-couleur.png'); cProfile = new UI.Profile($('cProf')); }
+      courseView.start(); requestAnimationFrame(() => { if (W) cProfile.set(W); });
+    } else { if (courseView) courseView.stop(); requestAnimationFrame(() => { if (W) profile.set(W); }); }
+  }
+  $('vSeance').addEventListener('click', () => setView('seance'));
+  $('vCourse').addEventListener('click', () => setView('course'));
+  $('cFollow').addEventListener('change', (e) => { follow = e.target.value; });
+  function renderCourse(o) {
+    const now = Net.now(), nowP = performance.now();
+    const list = Object.entries(riders || {}).filter(([, r]) => r && r.dist != null && r.t && now - r.t < 20000)
+      .map(([uid, r]) => ({ id: uid, name: r.name || '?', color: Course.colorFor(r.name || uid), dist: r.dist, speed: r.spd || 0, at: nowP - Math.max(0, now - r.t), isMe: false, watts: r.power }));
+    courseView.setRiders(list, o.moving, follow || null);
+    $('cOnline').textContent = `${list.length} coureur${list.length > 1 ? 's' : ''} en ligne`;
+    // liste « Caméra » mise à jour quand les athlètes changent
+    const sig = list.map((r) => r.id + r.name).sort().join('|');
+    if (sig !== followSig) {
+      followSig = sig;
+      $('cFollow').innerHTML = '<option value="">Tête de course</option>' + list.slice().sort((a, b) => a.name.localeCompare(b.name, 'fr')).map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`).join('');
+      if (follow && !list.some((r) => r.id === follow)) follow = '';
+      $('cFollow').value = follow;
+    }
+    $('cMe').style.setProperty('--zc', o.done ? 'var(--z3)' : zVar(o.z));
+    $('cNowLbl').textContent = o.started ? 'Intervalle' : 'Premier intervalle';
+    $('cPctBig').innerHTML = !W ? '–' : o.done ? 'Bravo !' : o.cur == null ? 'Libre' : `${r100(o.cur)}<small>% FTP</small>`;
+    $('cRem').textContent = W ? fmt(o.done ? 0 : o.rem) : '0:00';
+    $('cRem').classList.toggle('hot', o.started && o.moving && o.rem <= 5);
+    $('cZone').textContent = !W ? 'Aucune séance' : o.done ? 'Séance terminée' : `${o.z ? 'Z' + o.z.n + ' · ' : ''}${segLabel(o.s)}`;
+    const nx = W && !o.done ? W.segments[o.i + 1] : null;
+    $('cNext').textContent = nx ? `${segLabel(nx)} · ${pctText(nx)} · dans ${fmt(o.rem)}` : (W ? 'Fin de la séance' : '–');
+    $('cTime').textContent = fmt(o.t); if (cProfile && W) cProfile.cursor(o.t);
+    const order = list.slice().sort((a, b) => b.dist - a.dist); const lead = order[0];
+    const ld = lead ? lead.dist : 0, lap = ld % Course.LAP;
+    $('cLead').textContent = lead ? lead.name : '–';
+    $('cLapLbl').textContent = `Tour · T${Math.floor(ld / Course.LAP) + 1}`; $('cLapD').textContent = nf(lap / 1000, 2); $('cBar').style.width = `${(lap / Course.LAP) * 100}%`;
+    $('cTot').textContent = nf(ld / 1000, 2);
+    if (performance.now() - lastRankAt > 500) {
+      lastRankAt = performance.now(); miniMap.draw(list, follow || (lead && lead.id));
+      $('cRankTxt').textContent = `${order.length} coureur${order.length > 1 ? 's' : ''}`;
+      $('cRows').innerHTML = order.length ? order.map((r, j) => `<div class="rk${r.id === follow ? ' me' : ''}"><span class="p">${j + 1}</span><span class="av" style="background:${r.color}">${escapeHtml(Course.initials(r.name))}</span><span class="nm">${escapeHtml(r.name)}</span><span class="v">${r.watts ?? '–'}</span><span class="v">${nf(r.speed || 0, 1)}</span></div>`).join('')
+        : '<p style="color:#9fb0c0;padding:8px">Les athlètes apparaîtront ici dès qu’ils rouleront.</p>';
+    }
+  }
   const countdown = UI.makeCountdown($('count'), $('countNum'));
   const intervalBeeps = UI.makeIntervalBeeper();
   const pctText = (s) => (s.p0 == null ? 'Libre' : s.p0 === s.p1 ? `${r100(s.p0)} %` : `${r100(s.p0)}→${r100(s.p1)} %`);
@@ -187,9 +282,10 @@
   // ---------- Séance
   function load(w, sample) {
     raw = w; isSample = !!sample;
-    $('emptyState').hidden = true; $('mainSec').hidden = false; $('profileSec').hidden = false;
+    $('emptyState').hidden = true; $('mainSec').hidden = view === 'course'; $('profileSec').hidden = view === 'course';
     if (raw.unit === 'W' && raw.refFtp) { refFtp = raw.refFtp; store.set('refFtp', refFtp); }
     W = UI.toPctWorkout(raw, refFtp);
+    if (cProfile) requestAnimationFrame(() => cProfile.set(W));
     sess = { state: 'idle', startAt: 0, pausedElapsed: 0 };
     renderStatic(true); publish(true); updateButtons(); render();
   }
@@ -296,7 +392,8 @@
     }).join('') : `<li style="--zc:var(--z3)"><span class="sw"></span><div><div class="n">Fin</div><div class="d">${done ? 'Séance terminée' : 'Dernier intervalle'}</div></div><span class="t"></span></li>`;
     $('elapsed').textContent = fmt(t); $('left').textContent = fmt(W.total - t);
     intervalBeeps(i, rem, sess.state === 'running' && started, W.segments.length);
-    profile.cursor(t);
+    if (view === 'course' && courseView) renderCourse({ t, i, s, rem, cur, z, started, done, moving: sess.state === 'running' && started });
+    else profile.cursor(t);
   }
 
   // ---------- Salle (code + PIN)
@@ -330,6 +427,7 @@
     $('roomCode').textContent = r.code; $('inviteBtn').disabled = false;
     if (unsubRiders) unsubRiders();
     unsubRiders = Net.on(Net.room(r.key) + '/riders', (v) => {
+      riders = v || {};
       const n = v ? Object.keys(v).length : 0;
       $('ridersChip').className = 'chip' + (n ? ' live' : '');
       $('ridersChip').textContent = n ? `${n} athlète${n > 1 ? 's' : ''} connecté${n > 1 ? 's' : ''}` : 'Aucun athlète pour l’instant';
@@ -419,6 +517,8 @@
   $('file2').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) loadFile(f); e.target.value = ''; });
   updateButtons();
   setInterval(render, 100);
+  setInterval(() => { if (!W && view === 'course' && courseView) renderCourse({ t: 0, i: 0, s: null, rem: 0, cur: null, z: null, started: false, done: false, moving: false }); }, 500);
+  setView(view);
   startNet();
 })();
 </script>

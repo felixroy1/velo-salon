@@ -89,6 +89,11 @@ form { display: grid; gap: 14px; }
 .intensity output { font: 700 26px var(--display); min-width: 70px; text-align: center; }
 .session { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; font-size: 18px; }
 .session b { font: 700 28px var(--display); }
+.ride.as-course { grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: none !important; }
+.ride.as-course > :not(.toolbar):not(.course) { display: none !important; }
+.ride.as-course > * { grid-area: auto !important; }
+.ride:not(.as-course) > .course { display: none !important; }
+.ride > .course { grid-column: 1 / -1; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .seg button { border: none; border-radius: 0; padding: 10px 18px; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
@@ -200,6 +205,9 @@ form { display: grid; gap: 14px; }
     <!-- Mode sans appli : tout l'écran -->
     <div id="ergView" class="ride" hidden>
       <div class="panel toolbar">
+        <div class="seg" role="group" aria-label="Vue">
+          <button id="vCourse" aria-pressed="true">Course</button><button id="vSeance" aria-pressed="false">Séance</button>
+        </div>
         <div class="seg" role="group" aria-label="Mode de contrôle du home trainer">
           <button id="cErg" aria-pressed="true">ERG</button><button id="cFree" aria-pressed="false">Libre</button>
         </div>
@@ -240,6 +248,42 @@ form { display: grid; gap: 14px; }
 
       <div class="panel chartp"><div class="chartwrap"><canvas id="eChart" aria-label="Profil de la séance en watts"></canvas></div></div>
       <div class="panel nextp"><span class="label">À suivre</span><div class="next" id="eNext"></div></div>
+
+      <div class="course" id="courseView">
+        <div class="stage">
+          <canvas class="map" id="cMap" aria-label="Vue rapprochée du parcours autour de ta position"></canvas>
+          <div class="vignette"></div>
+          <div class="c-chip glass"><img src="logo-couleur.png" alt="Triathlon Université de Montréal"><div><b>BOUCLE VAL-DES-PINS</b><span><i class="live-dot"></i><span id="cOnline">1 coureur en ligne</span> · 5,0 km</span></div></div>
+          <div class="c-line glass"><span class="flag"></span><span id="cLine">5,0 km avant la ligne</span></div>
+          <div class="c-hud">
+            <div class="c-me" id="cMe">
+              <div class="row">
+                <div><span class="lbl">Toi</span><div class="big-w" id="cW">–<small>W</small></div></div>
+                <div><span class="lbl" style="display:block;text-align:right">Reste</span><div class="c-remain" id="cRem">0:00</div></div>
+              </div>
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="zchip" id="cZone">–</span><span style="color:#b4c2d0" id="cPct"></span></div>
+              <div class="tgt"><span class="lbl" id="cTgtLbl">Cible</span><b id="cTgt">–</b><span id="cDelta" style="font-size:14px"></span></div>
+            </div>
+            <div class="c-prof">
+              <div class="top"><span><span class="lbl">Suivant</span>&nbsp; <span id="cNext">–</span></span><span><span class="lbl">Temps total</span>&nbsp; <b id="cTime">0:00</b></span></div>
+              <div class="chartwrap"><canvas id="cProf" aria-label="Profil de la séance avec ta position"></canvas></div>
+            </div>
+            <div class="c-dist">
+              <div><span class="lbl">Vitesse</span><div><b id="cSpd">0,0</b><small>km/h</small></div></div>
+              <div><span class="lbl" id="cLapLbl">Distance du tour · T1</span><div><b id="cLapD">0,00</b><small>/ 5,00 km</small></div><div class="bar"><div id="cBar"></div></div></div>
+              <div><span class="lbl">Distance totale</span><div><b id="cTot">0,00</b><small>km</small></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="side">
+          <div class="mini"><canvas id="cMini" aria-label="Carte complète de la boucle de 5 km"></canvas><span class="mini-tag">BOUCLE · 5,0 KM</span></div>
+          <div class="c-rank">
+            <div class="c-rank-h"><b>CLASSEMENT</b><span id="cRankTxt"></span></div>
+            <div class="rk hd"><span>#</span><span></span><span>COUREUR</span><span style="text-align:right">W</span><span style="text-align:right">KM/H</span></div>
+            <div id="cRows"></div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="panel sensors">
@@ -267,6 +311,7 @@ form { display: grid; gap: 14px; }
 <script src="ui.js"></script>
 <script src="net.js"></script>
 <script src="ble.js"></script>
+<script src="map.js"></script>
 <script>
 (function () {
   'use strict';
@@ -303,6 +348,32 @@ form { display: grid; gap: 14px; }
   // ---------- ERG : montée progressive vers la cible (départ, reprise, après un arrêt de pédalage)
   const soft = { on: true, level: null, lowSince: 0, last: 0 };
   let wasRunning = false;
+  // ---------- Vue Course : distance virtuelle à partir des watts, autres coureurs de la salle
+  let view = me.view === 'seance' ? 'seance' : 'course';
+  let others = {}, unsubRiders = null, courseView = null, miniMap = null, cProfile = null;
+  let myDist = 0, mySpeed = 0, distSession = null, lastDistAt = 0, lastRankAt = 0;
+  const nf = (v, d) => v.toFixed(d).replace('.', ',');
+  function setView(v) {
+    view = v; me.view = v; saveMe();
+    $('vCourse').setAttribute('aria-pressed', String(v === 'course')); $('vSeance').setAttribute('aria-pressed', String(v !== 'course'));
+    $('ergView').classList.toggle('as-course', v === 'course');
+    if (v === 'course' && !$('sRide').hidden && mode === 'erg') {
+      if (!courseView) { courseView = new Course.CourseView($('cMap')); miniMap = new Course.MiniMap($('cMini'), 'logo-couleur.png'); cProfile = new UI.Profile($('cProf'), { yLabel: (p) => `${Math.round(p * me.ftp * intensity)} W` }); }
+      courseView.start(); requestAnimationFrame(() => cProfile.set(W));
+    } else if (courseView) courseView.stop();
+    if (v !== 'course' && profile) requestAnimationFrame(() => profile.set(W));
+  }
+  $('vCourse').addEventListener('click', () => setView('course'));
+  $('vSeance').addEventListener('click', () => setView('seance'));
+  function courseRiders(now) {
+    const nowP = performance.now(); const list = [];
+    list.push({ id: Net.uid, name: me.name || 'Moi', color: '#1d6abf', dist: myDist, speed: mySpeed, at: nowP, isMe: true, watts: null });
+    Object.entries(others || {}).forEach(([uid, r]) => {
+      if (uid === Net.uid || !r || r.dist == null || !r.t || now - r.t > 20000) return;
+      list.push({ id: uid, name: r.name || '?', color: Course.colorFor(r.name || uid), dist: r.dist, speed: r.spd || 0, at: nowP - Math.max(0, now - r.t), isMe: false, watts: r.power });
+    });
+    return list;
+  }
   const softReset = () => { soft.on = true; soft.level = null; soft.lowSince = 0; soft.last = 0; };
   function softTarget(goal, pw, cad) {
     const now = Date.now(); const dt = soft.last ? Math.min((now - soft.last) / 1000, 1) : 0; soft.last = now;
@@ -367,6 +438,8 @@ form { display: grid; gap: 14px; }
       Net.removeOnDisconnect(riderPath());
       if (unsubSess) unsubSess();
       unsubSess = Net.on(Net.room(key) + '/session', onSession);
+      if (unsubRiders) unsubRiders();
+      unsubRiders = Net.on(Net.room(key) + '/riders', (v) => { others = v || {}; }); // autres coureurs (si les règles le permettent)
       updateWho(); goMode();
     } catch (err) {
       $('joinErr').textContent = /PERMISSION|permission/.test(err.message) ? 'Accès refusé par la salle. Vérifie le code et le PIN.' : err.message;
@@ -380,7 +453,7 @@ form { display: grid; gap: 14px; }
       const segs = (Array.isArray(v.workout.segments) ? v.workout.segments : Object.values(v.workout.segments))
         .map((s) => ({ start: s.start, dur: s.dur, p0: s.p0 ?? null, p1: s.p1 ?? s.p0 ?? null, cad: s.cad || null, label: s.label || null }));
       const sig = v.workout.name + segs.length + v.workout.total;
-      if (!W || W._sig !== sig) { W = { name: v.workout.name, total: v.workout.total, segments: segs, _sig: sig }; if (profile) profile.set(W); }
+      if (!W || W._sig !== sig) { W = { name: v.workout.name, total: v.workout.total, segments: segs, _sig: sig }; if (profile) profile.set(W); if (cProfile) cProfile.set(W); }
     } else W = null;
   }
 
@@ -498,7 +571,7 @@ form { display: grid; gap: 14px; }
     }
     if (profile) { requestAnimationFrame(() => profile.set(W)); }
     window.__wantAwake = true; UI.keepAwake();
-    lastTarget = null; syncIntensity(); syncControl(); syncSound(); render();
+    lastTarget = null; syncIntensity(); syncControl(); syncSound(); setView(view); render();
   }
   $('tDisc').addEventListener('click', async () => {
     if (!trainer) return;
@@ -516,6 +589,7 @@ form { display: grid; gap: 14px; }
   $('leave').addEventListener('click', () => {
     if (trainer) trainer.disconnect(lowW());
     disconnectSensors(); flushTraining();
+    if (courseView) courseView.stop(); if (unsubRiders) { unsubRiders(); unsubRiders = null; }
     if (room) Net.remove(riderPath());
     room = null; trainer = null; if (unsubSess) unsubSess(); updateWho(); show('sJoin');
   });
@@ -649,7 +723,14 @@ form { display: grid; gap: 14px; }
         const wtxt = n.p0 == null ? 'Libre' : n.p0 === n.p1 ? `${Math.round(n.p0 * me.ftp * intensity)} W` : `${Math.round(n.p0 * me.ftp * intensity)}→${Math.round(n.p1 * me.ftp * intensity)} W`;
         return `<div style="--zc:${zVar(zoneOf(segAvg(n)))}"><span class="sw"></span><span><b>${wtxt}</b> <span class="hint">${escapeHtml(segLabel(n))} · dans ${fmt(k === 0 ? rem : n.start - (started ? t : 0))}</span></span><b>${fmt(n.dur)}</b></div>`;
       }).join('') : `<span class="hint">${W ? (done ? 'Séance terminée.' : 'Dernier intervalle.') : 'La séance apparaîtra ici dès que l’hôte l’aura choisie.'}</span>`;
-      if (profile) profile.cursor(t);
+      if (profile && view !== 'course') profile.cursor(t);
+      // --- distance virtuelle (remise à zéro à chaque nouveau départ)
+      const nowP = performance.now(); const dtD = lastDistAt ? Math.min((nowP - lastDistAt) / 1000, 1) : 0; lastDistAt = nowP;
+      if (sess && sess.startAt && sess.startAt !== distSession && running) { distSession = sess.startAt; myDist = 0; }
+      const vNow = running && pw != null ? Course.speedFromPower(pw) : 0;
+      mySpeed += (vNow - mySpeed) * Math.min(1, dtD * 2); if (!running) mySpeed = 0;
+      if (running) myDist += (mySpeed / 3.6) * dtD;
+      if (view === 'course' && courseView) renderCourse(now, { t, i, s, rem, pNow, started, done, total, pw, running, z: s ? zoneOf(segAvg(s)) : null });
       // consigne ERG envoyée au home trainer
       if (!ergOn && trainer && trainer.canErg && trainer.connected) {
         if (slope !== lastSlope) { trainer.setSlope(slope); lastSlope = slope; }
@@ -661,6 +742,44 @@ form { display: grid; gap: 14px; }
       }
     }
     return { st: pw != null ? 'ok' : hr != null && st !== 'ok' ? 'hr' : st, pw, cad, target, hr, running };
+  }
+
+  function renderCourse(now, o) {
+    const list = courseRiders(now);
+    courseView.setRiders(list, o.running, Net.uid);
+    const lap = ((myDist % Course.LAP) + Course.LAP) % Course.LAP, toLine = Math.round(Course.LAP - lap);
+    $('cLine').textContent = toLine >= 1000 ? `${nf(toLine / 1000, 1)} km avant la ligne` : `Ligne d’arrivée dans ${toLine} m`;
+    $('cOnline').textContent = `${list.length} coureur${list.length > 1 ? 's' : ''} en ligne`;
+    $('cMe').style.setProperty('--zc', o.done ? 'var(--z3)' : zVar(o.z));
+    $('cW').innerHTML = `${o.pw == null ? '–' : o.pw}<small>W</small>`;
+    $('cRem').textContent = W ? fmt(o.done ? 0 : o.rem) : '0:00';
+    $('cRem').classList.toggle('hot', o.started && o.running && o.rem <= 5);
+    const tw = o.pNow == null || !W ? null : Math.round(o.pNow * me.ftp * intensity);
+    $('cZone').textContent = !W ? 'En attente de la séance' : o.done ? 'Séance terminée' : `${o.z ? 'Z' + o.z.n + ' · ' : ''}${segLabel(o.s)}`;
+    $('cPct').textContent = o.pNow == null ? '' : `${r100(o.pNow)} % FTP`;
+    $('cTgtLbl').textContent = ergOn && !noControl ? 'Cible' : 'Vise';
+    $('cTgt').textContent = tw == null ? '–' : `${tw} W`;
+    if (o.pw != null && tw && o.started && !o.done) {
+      const d = Math.round((o.pw / tw - 1) * 100);
+      $('cDelta').textContent = `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)} % par rapport à la cible`;
+      $('cDelta').style.color = Math.abs(d) <= 5 ? '#3ddc84' : d < 0 ? '#ff7a70' : '#ffcf6b';
+    } else $('cDelta').textContent = '';
+    const nx = W && !o.done ? W.segments[o.i + 1] : null;
+    $('cNext').textContent = nx ? `${segLabel(nx)} · ${nx.p0 == null ? 'libre' : Math.round(nx.p0 * me.ftp * intensity) + ' W'} · dans ${fmt(o.rem)}` : (W ? 'Fin de la séance' : '–');
+    $('cTime').textContent = fmt(o.t);
+    if (cProfile) cProfile.cursor(o.t);
+    $('cSpd').textContent = nf(mySpeed, 1);
+    $('cLapLbl').textContent = `Distance du tour · T${Math.floor(myDist / Course.LAP) + 1}`;
+    $('cLapD').textContent = nf(lap / 1000, 2); $('cBar').style.width = `${(lap / Course.LAP) * 100}%`;
+    $('cTot').textContent = nf(myDist / 1000, 2);
+    if (performance.now() - lastRankAt > 500) { // classement et minicarte 2 fois par seconde
+      lastRankAt = performance.now();
+      miniMap.draw(list, Net.uid);
+      const order = list.slice().sort((a, b) => b.dist - a.dist); const k = order.findIndex((r) => r.isMe);
+      const from = Math.max(0, k - 5), to = Math.min(order.length, k + 6);
+      $('cRankTxt').textContent = `${k + 1} / ${order.length}`;
+      $('cRows').innerHTML = order.slice(from, to).map((r, j) => `<div class="rk${r.isMe ? ' me' : ''}"><span class="p">${from + j + 1}</span><span class="av" style="background:${r.isMe ? '#1d6abf' : r.color}">${escapeHtml(Course.initials(r.name))}</span><span class="nm">${escapeHtml(r.isMe ? r.name + ' (toi)' : r.name)}</span><span class="v">${r.isMe ? (o.pw ?? '–') : (r.watts ?? '–')}</span><span class="v">${nf(r.speed || 0, 1)}</span></div>`).join('');
+    }
   }
 
   // ---------- Classement : temps passé à pédaler pendant une séance lancée par l'hôte
@@ -692,6 +811,7 @@ form { display: grid; gap: 14px; }
     Net.set(riderPath(), {
       name: me.name, mode, ftp: mode === 'erg' ? effFtp() : null, erg: mode === 'erg' ? ergOn && !noControl : null,
       power: r.pw ?? null, cad: r.cad ?? null, target: r.target ?? null, hr: r.hr ?? null,
+      dist: Math.round(myDist * 10) / 10, spd: Math.round(mySpeed * 10) / 10,
       status: r.st, t: Net.TS,
     }).catch(() => {});
   }, 1000);

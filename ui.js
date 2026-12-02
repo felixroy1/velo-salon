@@ -119,6 +119,7 @@
   Profile.prototype.draw = function () {
     const w = this.w; if (!w) return;
     const cv = this.cv; const dpr = root.devicePixelRatio || 1; const r = cv.getBoundingClientRect();
+    const css = (n) => getComputedStyle(cv).getPropertyValue(n).trim(); // couleurs prises du conteneur (thème clair, sombre ou vue Course)
     if (!r.width) return;
     cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     const L = 48, R = 8, T = 12, B = 24;
@@ -153,6 +154,7 @@
   Profile.prototype.cursor = function (t) {
     this.t = t; if (!this.base || !this.geom) return;
     const { dpr, x, T, H, L } = this.geom; const g = this.g;
+    const css = (n) => getComputedStyle(this.cv).getPropertyValue(n).trim();
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cv.width, this.cv.height); g.drawImage(this.base, 0, 0);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (t <= 0) return;
