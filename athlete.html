@@ -268,6 +268,7 @@ form { display: grid; gap: 14px; }
           <div class="vignette"></div>
           <div class="c-chip glass"><img src="logo-couleur.png" alt="Triathlon Université de Montréal"><div><b id="cName">BOUCLE VAL-DES-PINS</b><span><i class="live-dot"></i><span id="cOnline">1 coureur en ligne</span> · <span id="cKm">5,0 km</span></span></div></div>
           <div class="c-line glass"><span class="flag"></span><span id="cLine">5,0 km avant la ligne</span></div>
+          <div class="c-sec glass right" id="cSec" hidden></div>
           <div class="c-hud">
             <div class="c-me" id="cMe">
               <div class="row">
@@ -371,7 +372,7 @@ form { display: grid; gap: 14px; }
     const id = courseId(); if (id === shownCourse || !courseView) return;
     shownCourse = id; const C = Course.get(id);
     courseView.setCourse(id); miniMap.setCourse(id);
-    $('cMiniBox').style.aspectRatio = `${C.vb.w} / ${C.vb.h}`;
+    const vb = Course.vbOf(id); $('cMiniBox').style.aspectRatio = `${vb.w} / ${vb.h}`;
     $('cName').textContent = C.name.toUpperCase(); $('cKm').textContent = `${nf(C.km, 1)} km`; $('cMiniTag').textContent = `BOUCLE · ${nf(C.km, 1)} KM`;
     $('cElevBox').hidden = !Course.world(id).elev;
   }
@@ -824,6 +825,8 @@ form { display: grid; gap: 14px; }
       lastRankAt = performance.now();
       miniMap.draw(list, Net.uid);
       const e = Course.elevAt(courseId(), posD);
+      const sec = Course.section(courseId(), posD); $('cSec').hidden = !sec;
+      if (sec) { $('cSec').textContent = sec[0]; $('cSec').style.color = sec[1]; }
       if (e) { elevChart.draw(courseId(), posD); $('cElevTxt').textContent = `${Math.round(e.alt)} m · ${e.grade >= 0.05 ? '+' : e.grade <= -0.05 ? '−' : ''}${nf(Math.abs(e.grade), 1)} %`; }
       const wOf = (r) => (r.isMe ? o.pw : r.watts) || 0;
       const order = group ? list.slice().sort((a, b) => wOf(b) - wOf(a)) : list.slice().sort((a, b) => b.dist - a.dist); const k = order.findIndex((r) => r.isMe);

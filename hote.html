@@ -155,6 +155,7 @@
       <canvas class="map" id="cMap" aria-label="Vue rapprochée du parcours"></canvas>
       <div class="vignette"></div>
       <div class="c-chip glass"><img src="logo-couleur.png" alt="Triathlon Université de Montréal"><div><b id="cName">BOUCLE VAL-DES-PINS</b><span><i class="live-dot"></i><span id="cOnline">0 coureur en ligne</span> · <span id="cKm">5,0 km</span></span></div></div>
+      <div class="c-sec glass center" id="cSec" hidden></div>
       <div class="c-follow glass">
         <span>Mode</span>
         <div class="seg seg-dark" role="group" aria-label="Mode de la course"><button id="mRace" aria-pressed="true" title="Chacun avance selon sa vitesse">Course</button><button id="mGroup" aria-pressed="false" title="Tout le monde roule ensemble">Groupe</button></div>
@@ -250,7 +251,7 @@
     if (!courseView || shownCourse === mapId) return;
     shownCourse = mapId; const C = Course.get(mapId);
     courseView.setCourse(mapId); miniMap.setCourse(mapId);
-    $('cMiniBox').style.aspectRatio = `${C.vb.w} / ${C.vb.h}`;
+    const vb = Course.vbOf(mapId); $('cMiniBox').style.aspectRatio = `${vb.w} / ${vb.h}`;
     $('cName').textContent = C.name.toUpperCase(); $('cKm').textContent = `${String(C.km).replace('.', ',')},0 km`; $('cMiniTag').textContent = `BOUCLE · ${C.km},0 KM`;
     $('cElevBox').hidden = !Course.world(mapId).elev;
   }
@@ -316,6 +317,8 @@
       lastRankAt = performance.now(); miniMap.draw(shown, follow || (lead && lead.id));
       const camR = shown.find((r) => r.id === follow) || (grp ? shown[0] : shown.slice().sort((a, b) => b.dist - a.dist)[0]);
       const e = Course.elevAt(mapId, camR ? camR.dist : 0);
+      const sec = Course.section(mapId, camR ? camR.dist : 0); $('cSec').hidden = !sec;
+      if (sec) { $('cSec').textContent = sec[0]; $('cSec').style.color = sec[1]; }
       if (e) { elevChart.draw(mapId, camR ? camR.dist : 0); $('cElevTxt').textContent = `${Math.round(e.alt)} m · ${e.grade >= 0.05 ? '+' : e.grade <= -0.05 ? '−' : ''}${nf(Math.abs(e.grade), 1)} %`; }
       document.querySelector('#courseSec .c-rank-h b').textContent = grp ? (rankUnit === 'pct' ? 'GROUPE · % FTP' : 'GROUPE · WATTS') : 'CLASSEMENT';
       $('cRankTxt').textContent = `${order.length} coureur${order.length > 1 ? 's' : ''}`;

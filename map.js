@@ -386,6 +386,257 @@
     L.riverD = poly(RP, false); L.roadD = poly(R, true); L.bridgeD = bridgeD;
     return { L, trees, posAt, mpu, lap: LAPM, elev };
   }
+  // Boucle du Mont (18 km) : relief ombré, montée de 8,5 km jusqu'à 630 m, descente qui repasse au-dessus
+  // de la montée (pont + tunnel), arches début de montée / sommet. Rendu propre à ce parcours (drawBase / drawOverlay / drawMini).
+  function buildMont() {
+    const S = 2, LEN = 18000, r1 = (n) => Math.round(n * 10) / 10;
+    let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const cr = (pts, closed, per) => { const n = pts.length, out = [], cnt = closed ? n : n - 1; for (let i = 0; i < cnt; i++) { const p1 = pts[i], p0 = closed ? pts[(i - 1 + n) % n] : pts[Math.max(i - 1, 0)], p2 = closed ? pts[(i + 1) % n] : pts[i + 1], p3 = closed ? pts[(i + 2) % n] : pts[Math.min(i + 2, n - 1)]; for (let k = 0; k < per; k++) { const t = k / per, t2 = t * t, t3 = t2 * t; out.push([0, 1].map((a) => 0.5 * (2 * p1[a] + (-p0[a] + p2[a]) * t + (2 * p0[a] - 5 * p1[a] + 4 * p2[a] - p3[a]) * t2 + (-p0[a] + 3 * p1[a] - 3 * p2[a] + p3[a]) * t3))); } } if (!closed) out.push(pts[n - 1]); return out; };
+    const poly = (p, c) => 'M' + p.map((q) => r1(q[0]) + ' ' + r1(q[1])).join('L') + (c ? 'Z' : '');
+    const sc = (a) => a.map((p) => [p[0] * S, p[1] * S]);
+
+    // tracé
+    const ctrl = sc([[975,450],[955,410],[900,380],[830,350],[770,300],[715,235],[670,180],[615,130],[560,100],[510,95],[460,115],[420,165],[402,250],[400,350],[402,450],[425,545],[465,630],[515,705],[550,770],[565,825],[545,880],[495,912],[430,925],[365,915],[300,895],[240,878],[195,885],[140,905],[100,890],[78,840],[72,770],[78,700],[70,620],[45,560],[28,480],[22,400],[30,330],[55,298],[78,312],[80,350],[62,385],[60,420],[85,445],[125,470],[140,500],[125,545],[112,600],[125,655],[160,690],[195,690],[215,660],[205,620],[172,590],[150,555],[150,520],[165,480],[205,445],[222,410],[215,370],[180,340],[147,300],[135,245],[150,198],[185,175],[228,185],[248,225],[250,280],[240,330],[235,380],[235,470],[215,520],[212,570],[228,610],[265,640],[330,665],[395,715],[445,765],[458,805],[440,832],[395,842],[320,845],[255,858],[210,880],[205,905],[215,930],[250,955],[330,972],[450,975],[600,968],[750,945],[870,912],[945,875],[985,820],[1003,740],[1002,650],[995,560],[985,490]]);
+    const R = cr(ctrl, true, 14), N = R.length, cum = [0];
+    for (let i = 1; i <= N; i++) { const a = R[i - 1], b = R[i % N]; cum.push(cum[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+    const KA = [[1,[805,345]],[2,[690,195]],[3,[455,117]],[4,[402,340]],[5,[478,625]],[6,[565,820]],[7,[300,893]],[8,[68,720]],[9,[24,450]],[10,[112,600]],[11,[205,445]],[12,[237,360]],[12.5,[215,520]],[13,[330,665]],[14,[255,858]],[15,[500,973]],[16,[870,912]],[17,[1003,720]]];
+    const AI = [[0, 0]]; let prev = 0;
+    KA.forEach(([k, p]) => { let b = -1, bd = 1e9; for (let i = prev + 1; i < Math.min(N - 1, prev + N * 0.15); i++) { const d = Math.hypot(R[i][0] - p[0] * S, R[i][1] - p[1] * S); if (d < bd) { bd = d; b = i; } } AI.push([k * 1000, b]); prev = b; });
+    AI.push([LEN, N]);
+    const Mpt = new Array(N + 1);
+    for (let a = 0; a < AI.length - 1; a++) { const [m0, i0] = AI[a], [m1, i1] = AI[a + 1]; for (let i = i0; i <= i1; i++) Mpt[i] = m0 + (m1 - m0) * (cum[i] - cum[i0]) / ((cum[i1] - cum[i0]) || 1); }
+    const posAt = (m) => { m = ((m % LEN) + LEN) % LEN; let lo = 0, hi = N; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (Mpt[mid] <= m) lo = mid; else hi = mid; } const a = R[lo], b = R[(lo + 1) % N], f = (m - Mpt[lo]) / ((Mpt[lo + 1] - Mpt[lo]) || 1); return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, ang: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+
+    // altitude : montée km 4 → 12,5 (286 → 630 m), descente jusqu'au km 16, vallonné ailleurs
+    const CH = [286,293,315,337,366,427,482,530,583,630], DG = [6,8.5,10.5,11.5,11.5,10.5,10.3];
+    const roll = (() => { const g = []; for (let i = 0; i < 24; i++) g.push(i % 7 === 6 ? 0 : 0.85 * Math.sin(i * 0.9) + 0.1 * Math.cos(i * 2.1)); const mean = g.reduce((a, b) => a + b, 0) / 24; let h = g.map((v) => Math.max(-1, Math.min(1, v - mean))); const res = h.reduce((a, b) => a + b, 0) / 24; h = h.map((v) => v - res); const alt = [286]; h.forEach((v) => alt.push(alt[alt.length - 1] + v * 2.5)); return alt; })();
+    const alt = (m) => { m = ((m % LEN) + LEN) % LEN;
+      if (m >= 4000 && m <= 12500) { const s = (m - 4000) / 8500 * 9, i = Math.min(8, Math.floor(s)); return CH[i] + (CH[i + 1] - CH[i]) * (s - i); }
+      if (m > 12500 && m <= 16000) { const s = (m - 12500) / 500, i = Math.min(6, Math.floor(s)); let a = 630; for (let k = 0; k < i; k++) a -= DG[k] * 5; return a - DG[i] * 5 * (s - i); }
+      const u = m >= 16000 ? m - 16000 : m + 2000, s = u / 250, i = Math.min(23, Math.floor(s)); return roll[i] + (roll[i + 1] - roll[i]) * (s - i); };
+    const grad = (m) => (alt(m + 60) - alt(m - 60)) / 120 * 100;
+
+    // eau
+    const dR = (x, y, A) => { let m = 1e9; for (let i = 0; i < A.length; i++) { const d = Math.hypot(A[i][0] - x, A[i][1] - y); if (d < m) m = d; } return m; };
+    const RIV = cr(sc([[490,-300],[497,-150],[500,-10],[512,60],[525,120],[560,175],[600,240],[640,310],[665,375]]), false, 14);
+    const OUT = cr(sc([[860,725],[895,790],[945,860],[968,930],[965,1010],[962,1150],[960,1300]]), false, 14);
+    const lakeC = sc([[690,430],[760,480],[820,545],[850,640],[858,705]]), lakeR = [95,105,95,62,42].map((r) => r * S);
+    const lakeBlob = (k) => { const pts = sc([[650,385],[695,368],[745,395],[795,450],[860,500],[908,532],[880,562],[822,585],[850,650],[866,718],[832,728],[790,640],[732,592],[672,545],[625,470]]); const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length; return poly(cr(pts.map((p) => [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]), true, 8), true); };
+    const inLake = (x, y, m) => lakeC.some((c, i) => Math.hypot(x - c[0], y - c[1]) < lakeR[i] + m);
+    const dRoute = (x, y) => { let m = 1e9; for (let i = 0; i < N; i++) { const d = Math.hypot(R[i][0] - x, R[i][1] - y); if (d < m) m = d; } return m; };
+    const dRiv = (x, y) => Math.min(dR(x, y, RIV), dR(x, y, OUT));
+
+    // ponts sur la rivière, et passage de la descente au-dessus de la montée (pont + tunnel)
+    const bridges = [], bridgeR = [], flag = R.map((p) => dRiv(p[0], p[1]) < 30);
+    for (let i = 0; i < N; i++) if (flag[i] && !flag[(i - 1 + N) % N]) { let j = i; while (flag[(j + 1) % N]) j++; const sq = []; for (let k = i - 3; k <= j + 3; k++) sq.push(R[(k + N) % N]); bridges.push(sq); bridgeR.push([Mpt[(i - 3 + N) % N], Mpt[(j + 3) % N]]); }
+    const seg = (p, q, r, s) => { const d = (q[0] - p[0]) * (s[1] - r[1]) - (q[1] - p[1]) * (s[0] - r[0]); if (!d) return null; const t = ((r[0] - p[0]) * (s[1] - r[1]) - (r[1] - p[1]) * (s[0] - r[0])) / d, u = ((r[0] - p[0]) * (q[1] - p[1]) - (r[1] - p[1]) * (q[0] - p[0])) / d; return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : null; };
+    let xj = null, xi = 0;
+    for (let i = 0; i < N && xj === null; i++) { if (Mpt[i] < 6000 || Mpt[i] > 8200) continue; for (let j = 0; j < N; j++) { if (Mpt[j] < 13000 || Mpt[j] > 16000) continue; if (seg(R[i], R[i + 1], R[j], R[(j + 1) % N]) !== null) { xj = j; xi = i; break; } } }
+    const deck = [], tun = []; let deckMin = 0, deckMax = 0, tm0 = 0, tm1 = 0, dOff = 0;
+    const cAt = (c) => { let lo = 0, hi = N; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cum[mid] <= c) lo = mid; else hi = mid; } const a = R[lo], b = R[(lo + 1) % N], f = (c - cum[lo]) / ((cum[lo + 1] - cum[lo]) || 1); return { p: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], m: Mpt[lo] + (Mpt[lo + 1] - Mpt[lo]) * f, i: lo }; };
+    if (xj !== null) {
+      const t1 = [R[xi + 1][0] - R[xi][0], R[xi + 1][1] - R[xi][1]], t2 = [R[xj + 1][0] - R[xj][0], R[xj + 1][1] - R[xj][1]], l1 = Math.hypot(t1[0], t1[1]), sn = Math.abs(t1[0] * t2[1] - t1[1] * t2[0]) / (l1 * Math.hypot(t2[0], t2[1])), u0 = [t1[0] / l1, t1[1] / l1], up = [];
+      for (let j = 0; j < N; j++) if (Mpt[j] >= 13000 && Mpt[j] <= 16000) up.push(R[j]);
+      const okW = (h) => [-1, 1].every((e) => { const P = cAt(cum[xi] + e * h).p, u = [u0[0] * -e, u0[1] * -e], v = [-u[1], u[0]]; for (let s = -1; s <= 1; s += 2) for (let k = 0; k <= 6; k++) { const pts = [[-10 * k / 6, (15 + 10 * k / 6) * s], [-4, (10.5 + 5.5 * k / 6) * s]]; for (const q of pts) { const x = P[0] + u[0] * q[0] + v[0] * q[1], y = P[1] + u[1] * q[0] + v[1] * q[1]; for (const w of up) if (Math.hypot(w[0] - x, w[1] - y) < 14) return false; } } return true; });
+      let h = Math.min(30, Math.max(13, 19 / Math.max(0.35, sn) / 2)); while (h < 110 && !okW(h)) h += 3;
+      const A0 = cAt(cum[xi] - h), A1 = cAt(cum[xi] + h);
+      tun.push(A0.p); for (let i = A0.i + 1; i <= A1.i; i++) tun.push(R[i]); tun.push(A1.p); tm0 = A0.m; tm1 = A1.m;
+      let a = 1e9, b = -1; for (let j = 0; j < N; j++) { if (Mpt[j] < 13000 || Mpt[j] > 16000) continue; let dm = 1e9; for (let k = 0; k < tun.length; k++) { const d = Math.hypot(R[j][0] - tun[k][0], R[j][1] - tun[k][1]); if (d < dm) dm = d; } if (dm < 28) { if (j < a) a = j; if (j > b) b = j; } }
+      for (let j = a - 5; j <= b + 5; j++) deck.push(R[(j + N) % N]); deckMin = Mpt[(a - 5 + N) % N]; deckMax = Mpt[(b + 5) % N]; dOff = cum[a - 5];
+    }
+
+    // relief : hauteur du terrain déduite de l'altitude de la route
+    const OX = -400, OY = -400, GW = 401, GH = 353, CS = 8, Hg = new Float32Array(GW * GH);
+    const hh_ = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+    const vn = (x, y) => { const xi2 = Math.floor(x), yi = Math.floor(y), xf = x - xi2, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); return (hh_(xi2, yi) * (1 - u) + hh_(xi2 + 1, yi) * u) * (1 - v) + (hh_(xi2, yi + 1) * (1 - u) + hh_(xi2 + 1, yi + 1) * u) * v; };
+    const hp = []; for (let i = 0; i < N; i += 5) hp.push([R[i][0], R[i][1], alt(Mpt[i]) - 286]);
+    for (let k = 0; k <= 8; k++) { const u = k / 8; hp.push([240 - 640 * u, 1880 + 536 * u, 120 + 60 * u]); if (k <= 6) hp.push([340 - 440 * u, 2010 + 406 * u, 95 + 55 * u]); }
+    if (xj !== null) { const q = R[(xj - 22 + N) % N]; hp.push([q[0] + 70, q[1] - 60, 150], [q[0] + 20, q[1] - 90, 120]); }
+    const HX = new Float64Array(hp.length), HY = new Float64Array(hp.length), HZ = new Float64Array(hp.length);
+    hp.forEach((q, k) => { HX[k] = q[0]; HY[k] = q[1]; HZ[k] = q[2]; });
+    // terme lointain (très lisse) calculé une case sur 4 puis interpolé ; terme proche avec les seuls points voisins
+    const FS = 4, FW = Math.ceil(GW / FS) + 1, FH = Math.ceil(GH / FS) + 1, FSs = new Float32Array(FW * FH), FWw = new Float32Array(FW * FH);
+    for (let fy = 0; fy < FH; fy++) for (let fx = 0; fx < FW; fx++) {
+      const x = fx * FS * CS + OX, y = fy * FS * CS + OY; let s = 0, w = 0;
+      for (let k = 0; k < hp.length; k += 2) { const dx = x - HX[k], dy = y - HY[k], d2 = dx * dx + dy * dy; if (d2 < 1600000) { const e = 0.12 * Math.exp(-d2 / 405000); s += e * HZ[k]; w += e; } }
+      FSs[fy * FW + fx] = s; FWw[fy * FW + fx] = w;
+    }
+    const BK = 300, bk = new Map();
+    for (let k = 0; k < hp.length; k++) { const key = Math.floor(HX[k] / BK) + ',' + Math.floor(HY[k] / BK); let a = bk.get(key); if (!a) { a = []; bk.set(key, a); } a.push(k); }
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const x = gx * CS + OX, y = gy * CS + OY; let s = 0, w = 0;
+      const bx = Math.floor(x / BK), by = Math.floor(y / BK);
+      for (let ox2 = -1; ox2 <= 1; ox2++) for (let oy2 = -1; oy2 <= 1; oy2++) { const a = bk.get((bx + ox2) + ',' + (by + oy2)); if (!a) continue; for (let j = 0; j < a.length; j++) { const k = a[j], dx = x - HX[k], dy = y - HY[k], d2 = dx * dx + dy * dy; if (d2 < 90000) { const e = Math.exp(-d2 / 18000); s += e * HZ[k]; w += e; } } }
+      const fx = gx / FS, fy = gy / FS, fx0 = Math.min(FW - 2, fx | 0), fy0 = Math.min(FH - 2, fy | 0), tx = fx - fx0, ty = fy - fy0, i0 = fy0 * FW + fx0;
+      s += (FSs[i0] * (1 - tx) + FSs[i0 + 1] * tx) * (1 - ty) + (FSs[i0 + FW] * (1 - tx) + FSs[i0 + FW + 1] * tx) * ty;
+      w += (FWw[i0] * (1 - tx) + FWw[i0 + 1] * tx) * (1 - ty) + (FWw[i0 + FW] * (1 - tx) + FWw[i0 + FW + 1] * tx) * ty;
+      let h = s / (w + 0.12); const f = Math.min(1, h / 60);
+      h += ((vn((gx - 50) * 0.2, (gy - 50) * 0.2) - 0.5) * 20 + (vn((gx - 50) * 0.55, (gy - 50) * 0.55) - 0.5) * 7) * f;
+      Hg[gy * GW + gx] = h;
+    }
+    const Hs = (x, y) => { const gx = Math.min(GW - 1.001, Math.max(0, (x - OX) / CS)), gy = Math.min(GH - 1.001, Math.max(0, (y - OY) / CS)), x0 = gx | 0, y0 = gy | 0, fx = gx - x0, fy = gy - y0, i = y0 * GW + x0; return (Hg[i] * (1 - fx) + Hg[i + 1] * fx) * (1 - fy) + (Hg[i + GW] * (1 - fx) + Hg[i + GW + 1] * fx) * fy; };
+    const slopeAt = (x, y) => Math.hypot(Hs(x + 8, y) - Hs(x - 8, y), Hs(x, y + 8) - Hs(x, y - 8)) / 16;
+    const smo = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+    // image du relief ombré (1 pixel = 2 unités de carte)
+    const terrain = document.createElement('canvas'); terrain.width = 1600; terrain.height = 1408;
+    { const c2 = terrain.getContext('2d'), im = c2.createImageData(1600, 1408), D = im.data, Lv = [-0.55, -0.6, 0.58], ln = Math.hypot(Lv[0], Lv[1], Lv[2]), flat = Lv[2] / ln, K = 2.8;
+      const IW = 1600, IH = 1408, HP = new Float32Array(IW * IH);
+      for (let py = 0; py < IH; py++) for (let px = 0; px < IW; px++) HP[py * IW + px] = Hs(px * 2 + OX, py * 2 + OY);
+      const hA = (px, py) => HP[(py < 0 ? 0 : py >= IH ? IH - 1 : py) * IW + (px < 0 ? 0 : px >= IW ? IW - 1 : px)];
+      // bruit de valeur : valeurs aux nœuds précalculées (mêmes résultats que vn)
+      const mkNoise = (k) => { const x0 = Math.floor(-200 * k) - 1, y0 = x0, w = Math.ceil(1399 * k) - x0 + 3, hgt = Math.ceil(1207 * k) - y0 + 3, T = new Float32Array(w * hgt);
+        for (let j = 0; j < hgt; j++) for (let i = 0; i < w; i++) T[j * w + i] = hh_(i + x0, j + y0);
+        return (x, y) => { const xi2 = Math.floor(x), yi = Math.floor(y), xf = x - xi2, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), o = (yi - y0) * w + (xi2 - x0); return (T[o] * (1 - u) + T[o + 1] * u) * (1 - v) + (T[o + w] * (1 - u) + T[o + w + 1] * u) * v; }; };
+      const vnA = mkNoise(0.35), vnB = mkNoise(1.1);
+      for (let py = 0; py < IH; py++) for (let px = 0; px < IW; px++) {
+        const h = HP[py * IW + px], dx = (hA(px + 3, py) - hA(px - 3, py)) / 12, dy = (hA(px, py + 3) - hA(px, py - 3)) / 12, nx = -dx * K, ny = -dy * K, nl = Math.sqrt(nx * nx + ny * ny + 1), sh = ((nx * Lv[0] + ny * Lv[1] + Lv[2]) / (nl * ln)) / flat, sl = Math.sqrt(dx * dx + dy * dy), rk = smo(0.25, 0.75, sl), hf = Math.min(1, h / 300), nz = vnA((px - 200) * 0.35, (py - 200) * 0.35) * 0.6 + vnB((px - 200) * 1.1, (py - 200) * 1.1) * 0.4, mx = Math.min(1, rk * 0.95 + hf * 0.4), band = rk > 0.15 ? 0.09 * Math.sin(h * 0.6 + nz * 6) : 0, rm = 0.82 + nz * 0.34 + band;
+        let m = Math.max(0.3, Math.min(1.6, sh)); const fr = (h / 20) % 1; if (fr < 0.06 && h > 6) m *= 0.88;
+        const gk = 1 - hf * 0.2, o = (py * 1600 + px) * 4;
+        D[o] = Math.min(255, (127 * gk * (1 - mx) + 152 * rm * mx) * m); D[o + 1] = Math.min(255, (165 * gk * (1 - mx) + 144 * rm * mx) * m); D[o + 2] = Math.min(255, (90 * gk * (1 - mx) + 124 * rm * mx) * m); D[o + 3] = 255;
+      }
+      c2.putImageData(im, 0, 0); }
+
+    // arbres (sans tronc ni contour sur ce parcours)
+    const trees = [];
+    const RB = 60, rbk = new Map();
+    R.forEach((p) => { const key = Math.floor(p[0] / RB) + ',' + Math.floor(p[1] / RB); let a = rbk.get(key); if (!a) { a = []; rbk.set(key, a); } a.push(p); });
+    const nearRoad = (x, y, lim) => { const bx = Math.floor(x / RB), by = Math.floor(y / RB); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = rbk.get((bx + i) + ',' + (by + j)); if (a) for (let k = 0; k < a.length; k++) if (Math.hypot(a[k][0] - x, a[k][1] - y) < lim) return true; } return false; };
+    const genTrees = (Kk, C, old) => { let c = 0; for (let k = 0; k < Kk && c < C; k++) { const x = old ? rnd() * 2400 : rnd() * 3200 - 400, y = old ? rnd() * 2016 : rnd() * 2816 - 400, pn = rnd() < 0.45, r = (pn ? 6 + rnd() * 3 : 7.5 + rnd() * 5) * 1.2; if (!old && x >= 0 && x <= 2400 && y >= 0 && y <= 2016) continue; if (inLake(x, y, r + 26) || nearRoad(x, y, r + 18) || dRiv(x, y) < r + 26) continue; const sl = slopeAt(x, y); if (sl > 0.5 || (Hs(x, y) > 300 && rnd() < 0.7)) continue; trees.push({ x, y, r, pine: pn }); c++; } };
+    genTrees(12000, 2600, true); genTrees(14000, 1700, false);
+
+    // chemins (Path2D)
+    const P = {
+      road: new Path2D(poly(R, true)), climb: new Path2D(poly(R.filter((_, i) => Mpt[i] >= 4000 && Mpt[i] <= 12500), false)),
+      rivA: new Path2D(poly(RIV.slice(0, -14), false)), outA: new Path2D(poly(OUT.slice(14), false)),
+      riv: new Path2D(poly(RIV, false)), out: new Path2D(poly(OUT, false)),
+      lakeShore: new Path2D(lakeBlob(1.1)), lake: new Path2D(lakeBlob(1)), lakeDeep: new Path2D(lakeBlob(0.55)),
+      bridges: bridges.map((b) => new Path2D(poly(b, false))), deck: deck.length ? new Path2D(poly(deck, false)) : null,
+    };
+    const junctions = [RIV[RIV.length - 1], OUT[0]];
+    // bande du tunnel (zone où la montée passe sous la descente)
+    if (tun.length) {
+      const off = (s) => tun.map((p, i) => { const a = tun[Math.max(0, i - 1)], b = tun[Math.min(tun.length - 1, i + 1)], an = Math.atan2(b[1] - a[1], b[0] - a[0]); return [p[0] - Math.sin(an) * 15 * s, p[1] + Math.cos(an) * 15 * s]; });
+      P.tunnelBand = new Path2D(poly(off(1).concat(off(-1).reverse()), true));
+    }
+    // damier de la ligne d'arrivée
+    { const p = posAt(0), tx = Math.cos(p.ang), ty = Math.sin(p.ang), nx = -ty, ny = tx, Q = (u, v) => [p.x + tx * u + nx * v, p.y + ty * u + ny * v]; let wd = '', bd = '';
+      for (let c = 0; c < 2; c++) for (let j = 0; j < 8; j++) { const q = poly([Q(-4 + c * 4, -8 + j * 2), Q(c * 4, -8 + j * 2), Q(c * 4, -6 + j * 2), Q(-4 + c * 4, -6 + j * 2)], true); if ((c + j) % 2) wd += q; else bd += q; }
+      P.checkW = new Path2D(wd); P.checkB = new Path2D(bd); }
+
+    const xs = R.map((p) => p[0]), ys = R.map((p) => p[1]), bx0 = Math.min(...xs) - 90, by0 = Math.min(...ys) - 90;
+    const vb = { x: bx0, y: by0, w: Math.max(...xs) + 90 - bx0, h: Math.max(...ys) + 90 - by0 };
+
+    // ---- dessin
+    const junction = (ctx, p, r) => { const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], r); g.addColorStop(0, 'rgba(127,165,90,1)'); g.addColorStop(0.65, 'rgba(127,165,90,0.95)'); g.addColorStop(1, 'rgba(127,165,90,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fill(); };
+    const strokeP = (ctx, p, col, w, o) => { o = o || {}; ctx.globalAlpha = o.a == null ? 1 : o.a; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = o.cap || 'round'; ctx.lineJoin = 'round'; ctx.setLineDash(o.dash || []); ctx.lineDashOffset = o.off || 0; ctx.stroke(p); ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.lineDashOffset = 0; };
+    const fillP = (ctx, p, col, a) => { ctx.globalAlpha = a == null ? 1 : a; ctx.fillStyle = col; ctx.fill(p); ctx.globalAlpha = 1; };
+    function water(ctx, k) {
+      strokeP(ctx, P.rivA, '#d6c08f', 36 * k); strokeP(ctx, P.outA, '#d6c08f', 36 * k);
+      fillP(ctx, P.lakeShore, '#d6c08f');
+      junctions.forEach((p) => junction(ctx, p, 58 * k));
+      strokeP(ctx, P.riv, '#5b94c8', 26 * k); strokeP(ctx, P.out, '#5b94c8', 26 * k);
+      fillP(ctx, P.lake, '#5b94c8'); fillP(ctx, P.lakeDeep, '#3f78b0', 0.5);
+    }
+    function drawRoad(ctx, path, dashOff) {
+      ctx.save(); ctx.translate(2.5, 4.5); strokeP(ctx, path, '#10200f', 19, { a: 0.28 }); ctx.restore();
+      strokeP(ctx, path, '#f1ece0', 19); strokeP(ctx, path, '#4b4843', 16);
+      if (dashOff != null) strokeP(ctx, path, '#e6b83f', 1.4, { cap: 'butt', dash: [8, 7], off: dashOff });
+    }
+    function drawBase(ctx, bounds, Wd) {
+      ctx.fillStyle = '#7fa55a'; ctx.fillRect(-1000, -1000, 5000, 4600);
+      ctx.imageSmoothingEnabled = true; ctx.drawImage(terrain, -400, -400, 3200, 2816);
+      water(ctx, 1);
+      drawRoad(ctx, P.road, null);
+      const cells = []; const c0 = Math.floor((bounds.x0 - 20) / Wd.CELL), c1 = Math.floor((bounds.x1 + 20) / Wd.CELL), rr0 = Math.floor((bounds.y0 - 20) / Wd.CELL), rr1 = Math.floor((bounds.y1 + 20) / Wd.CELL);
+      for (let cx = c0; cx <= c1; cx++) for (let cy = rr0; cy <= rr1; cy++) { const c = Wd.treeCells.get(cx + ',' + cy); if (c) cells.push(c); }
+      cells.forEach((c) => fillP(ctx, c.shadow, '#12260f', 0.3)); cells.forEach((c) => fillP(ctx, c.pine, '#2f5a2d')); cells.forEach((c) => fillP(ctx, c.leaf, '#5f8f3d'));
+      cells.forEach((c) => fillP(ctx, c.pineHi, '#47793a')); cells.forEach((c) => fillP(ctx, c.leafHi, '#86b556'));
+      strokeP(ctx, P.road, '#e6b83f', 1.4, { cap: 'butt', dash: [8, 7] });
+      fillP(ctx, P.checkW, '#ffffff'); fillP(ctx, P.checkB, '#14171c');
+    }
+    function portal(ctx, p, an) {
+      ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(an);
+      ctx.globalAlpha = 0.3; ctx.fillStyle = '#10200f'; ctx.fillRect(-3, -16, 6, 32); ctx.globalAlpha = 1;
+      [-1, 1].forEach((s) => {
+        ctx.beginPath(); ctx.moveTo(0, 15 * s); ctx.lineTo(-10, 25 * s); ctx.lineTo(-10, 21 * s); ctx.lineTo(0, 11 * s); ctx.closePath();
+        ctx.fillStyle = '#9b998f'; ctx.fill(); ctx.lineWidth = 0.8; ctx.strokeStyle = '#6d6a62'; ctx.stroke();
+        ctx.fillStyle = '#c2c0b6'; ctx.fillRect(-4, s < 0 ? -16 : 10.5, 4, 5.5); ctx.lineWidth = 0.9; ctx.strokeStyle = '#7d7a70'; ctx.strokeRect(-4, s < 0 ? -16 : 10.5, 4, 5.5);
+      });
+      ctx.fillStyle = '#d2d0c6'; ctx.fillRect(-5, -17, 6, 34); ctx.lineWidth = 1; ctx.strokeStyle = '#7d7a70'; ctx.strokeRect(-5, -17, 6, 34);
+      ctx.beginPath(); ctx.moveTo(-2, -16); ctx.lineTo(-2, 16); ctx.lineWidth = 0.8; ctx.strokeStyle = '#a9a69b'; ctx.stroke();
+      ctx.restore();
+    }
+    function archLabel(ctx, x, y, txt, col, w) {
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 48, w, 23, 6); else ctx.rect(x - w / 2, y - 48, w, 23);
+      ctx.fillStyle = '#14171c'; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = col; ctx.stroke();
+      ctx.font = '700 13px "Barlow Condensed", "Arial Narrow", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(txt, x, y - 36.5);
+      ctx.beginPath(); ctx.moveTo(x, y - 26); ctx.lineTo(x, y - 18); ctx.lineWidth = 1.2; ctx.strokeStyle = '#fff'; ctx.stroke();
+    }
+    function arch(ctx, m, col, txt, sub) {
+      const p = posAt(m);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang);
+      ctx.globalAlpha = 0.3; ctx.fillStyle = '#10200f'; ctx.fillRect(2.5, -7, 7, 28); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#14171c'; ctx.beginPath(); ctx.arc(0, -14, 3.2, 0, Math.PI * 2); ctx.arc(0, 14, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = col; ctx.fillRect(-2.5, -13, 5, 26); ctx.lineWidth = 0.8; ctx.strokeStyle = '#fff'; ctx.strokeRect(-2.5, -13, 5, 26);
+      ctx.restore();
+      archLabel(ctx, p.x, p.y, txt, col, txt.length * 5.3 + 22);
+      if (sub) { ctx.font = '600 10px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineWidth = 2.5; ctx.strokeStyle = '#10200f'; ctx.strokeText(sub, p.x, p.y - 14); ctx.fillStyle = '#fff'; ctx.fillText(sub, p.x, p.y - 14); }
+    }
+    function startArch(ctx) {
+      const p = posAt(0);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang);
+      ctx.globalAlpha = 0.3; ctx.fillStyle = '#10200f'; ctx.fillRect(2.5, -7, 7, 28); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#14171c'; ctx.beginPath(); ctx.arc(0, -15, 3.4, 0, Math.PI * 2); ctx.arc(0, 15, 3.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-3.5, -14, 7, 28); ctx.lineWidth = 0.8; ctx.strokeStyle = '#fff'; ctx.strokeRect(-3.5, -14, 7, 28);
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 9; j++) { ctx.fillStyle = (i + j) % 2 ? '#14171c' : '#fff'; ctx.fillRect(-3 + i * 3, -13 + j * 3, 3, Math.min(3, 13 - (-13 + j * 3))); }
+      ctx.restore();
+      archLabel(ctx, p.x, p.y, 'DÉPART · ARRIVÉE', '#fff', 124);
+    }
+    function drawOverlay(ctx) {
+      P.bridges.forEach((b) => {
+        ctx.save(); ctx.translate(5, 7); strokeP(ctx, b, '#10200f', 22, { a: 0.35, cap: 'butt' }); ctx.restore();
+        strokeP(ctx, b, '#8d8374', 22, { cap: 'butt' }); strokeP(ctx, b, '#55514a', 16, { cap: 'butt' });
+        strokeP(ctx, b, '#e6e0d0', 1.4, { a: 0.8, cap: 'butt', dash: [6, 6] });
+      });
+      if (P.tunnelBand) {
+        ctx.save(); ctx.clip(P.tunnelBand);
+        ctx.drawImage(terrain, -400, -400, 3200, 2816);
+        if (P.deck) drawRoad(ctx, P.deck, r1(dOff));
+        ctx.restore();
+        const n = tun.length, a0 = Math.atan2(tun[1][1] - tun[0][1], tun[1][0] - tun[0][0]), a1 = Math.atan2(tun[n - 1][1] - tun[n - 2][1], tun[n - 1][0] - tun[n - 2][0]);
+        portal(ctx, tun[0], a0); portal(ctx, tun[n - 1], a1 + Math.PI);
+      }
+      startArch(ctx);
+      arch(ctx, 4000, '#ff9f1c', 'DÉBUT DE LA MONTÉE · KM 4', '');
+      arch(ctx, 12500, '#e0524a', 'SOMMET · FIN DE LA MONTÉE · KM 12,5', '630 m');
+    }
+    function drawMiniMont(ctx, Wd) {
+      ctx.fillStyle = '#7fa55a'; ctx.fillRect(-1000, -1000, 5000, 4600);
+      ctx.drawImage(terrain, -400, -400, 3200, 2816);
+      water(ctx, 1.7);
+      fillP(ctx, Wd.P.mPine, '#2f5a2d'); fillP(ctx, Wd.P.mLeaf, '#5f8f3d'); fillP(ctx, Wd.P.mLeafHi, '#86b556');
+      strokeP(ctx, P.road, '#ffffff', 34); strokeP(ctx, P.road, '#2b2f36', 22); strokeP(ctx, P.climb, '#ff9f1c', 12);
+      P.bridges.forEach((b) => { strokeP(ctx, b, '#8d8374', 30, { cap: 'butt' }); strokeP(ctx, b, '#55514a', 22, { cap: 'butt' }); });
+    }
+    // couche du coureur : dessus (pont, descente au-dessus du tunnel), tunnel (caché), ou normale
+    const riderLayer = (d) => {
+      const q = ((d % LEN) + LEN) % LEN;
+      if (tun.length && q >= tm0 && q <= tm1) return 'tunnel';
+      if (deck.length && q >= deckMin && q <= deckMax) return 'top';
+      if (bridgeR.some((b) => (b[0] <= b[1] ? (q >= b[0] && q <= b[1]) : (q >= b[0] || q <= b[1])))) return 'top';
+      return 'base';
+    };
+    const section = (d) => { const m = ((d % LEN) + LEN) % LEN, g = grad(m), nf = (v) => v.toFixed(1).replace('.', ',');
+      if (m >= 4000 && m < 12500) return ['MONTÉE · ' + nf(g) + ' %', '#ff9f1c'];
+      if (m >= 12500 && m < 16000) return ['DESCENTE · ' + nf(Math.abs(g)) + ' %', '#5aa9e6'];
+      return ['VALLONNÉ · ' + (g >= 0 ? '+' : '−') + nf(Math.abs(g)) + ' %', '#3ddc84']; };
+
+    return {
+      L: {}, trees, posAt, mpu: LEN / cum[N], lap: LEN, vb,
+      elev: (f) => alt(f * LEN), altM: alt, gradeM: grad,
+      drawBase, drawOverlay, drawMini: drawMiniMont, riderLayer, section,
+    };
+  }
 
   // ---------------------------------------------------------------- parcours disponibles
   const COURSES = {
@@ -401,7 +652,14 @@
       labels: [['VAL-DES-PINS', 680, 1245], ['VILLE-HAUTE', 2132, 1047]], kms: [2, 4, 6, 8],
       mini: { river: [64, 50], road: [46, 32], bridge: [50, 32] },
     },
+    mont: {
+      id: 'mont', name: 'Boucle du Mont', km: 18, lap: 18000, build: buildMont,
+      bg: [-1000, -1000, 5000, 4600], vb: { x: -40, y: 100, w: 2140, h: 1900 }, labels: [],
+      kms: [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17], markers: [[4000, '#ff9f1c'], [12500, '#e0524a']],
+      elevStyle: { min: 250, max: 650, ticks: [300, 400, 500, 600], grade: true, step: 2, markers: [[4000, '#ff9f1c', 'Début montée'], [12500, '#e0524a', 'Sommet']] },
+    },
   };
+  const vbOf = (id) => world(id).vb || getCourse(id).vb;
   const getCourse = (id) => COURSES[id] || COURSES.valdespins;
   const WORLDS = {};
   const world = (id) => { const c = getCourse(id); return WORLDS[c.id] || (WORLDS[c.id] = finalizeWorld(Object.assign({ course: c }, c.build()))); };
@@ -409,6 +667,7 @@
   function elevAt(id, dist) {
     const c = getCourse(id), W = world(id); if (!W.elev) return null;
     const f = (((dist % c.lap) + c.lap) % c.lap) / c.lap;
+    if (W.altM) return { alt: W.altM(dist), grade: W.gradeM(dist), frac: f };
     const f0 = Math.max(0, f - 0.01), f1 = Math.min(1, f + 0.01);
     return { alt: W.elev(f), grade: ((W.elev(f1) - W.elev(f0)) / ((f1 - f0) * c.lap)) * 100, frac: f };
   }
@@ -535,7 +794,7 @@
     opts = opts || {};
     this.cv = canvas; this.ctx = canvas.getContext('2d', { alpha: false });
     this.baseZoom = opts.zoom || 2.2; this.labels = opts.labels || 'me';
-    this.tiles = new Map(); this.queue = [];
+    this.tiles = new Map(); this.otiles = new Map(); this.queue = [];
     this.smooth = new Smoother(); this.riders = []; this.moving = false; this.follow = null;
     this.cam = null; this.last = 0; this.running = false; this.course = opts.course || 'valdespins';
     this._ro = new ResizeObserver(() => this.resize()); this._ro.observe(canvas);
@@ -547,11 +806,11 @@
     this.w = r.width; this.h = r.height;
     this.cv.width = Math.round(r.width * this.dpr); this.cv.height = Math.round(r.height * this.dpr);
     const z = this.baseZoom * Math.min(1.2, Math.max(0.55, Math.min(r.width / 1200, r.height / 900) * 1.05));
-    if (z !== this.z) { this.z = z; this.tiles.clear(); this.queue = []; }
+    if (z !== this.z) { this.z = z; this.tiles.clear(); this.otiles.clear(); this.queue = []; }
   };
   CourseView.prototype.setCourse = function (id) {
     if (getCourse(id).id === this.course) return;
-    this.course = getCourse(id).id; this.tiles.clear(); this.cam = null; this.smooth = new Smoother();
+    this.course = getCourse(id).id; this.tiles.clear(); this.otiles.clear(); this.cam = null; this.smooth = new Smoother();
   };
   CourseView.prototype.setRiders = function (list, moving, follow) {
     this.riders = list; this.moving = !!moving; if (follow !== undefined) this.follow = follow;
@@ -572,9 +831,21 @@
     const g = c.getContext('2d', { alpha: false });
     const s = this.z * this.dpr, ox = tx * TILE / this.z, oy = ty * TILE / this.z;
     g.setTransform(s, 0, 0, s, -ox * s, -oy * s);
-    drawMain(g, { x0: ox, y0: oy, x1: ox + TILE / this.z, y1: oy + TILE / this.z }, world(this.course));
+    const Wd = world(this.course);
+    (Wd.drawBase || drawMain)(g, { x0: ox, y0: oy, x1: ox + TILE / this.z, y1: oy + TILE / this.z }, Wd);
     this.tiles.set(key, c);
     while (this.tiles.size > 24) this.tiles.delete(this.tiles.keys().next().value);
+    return c;
+  };
+  // couche du dessus (ponts, tunnel, arches) : tuiles transparentes, dessinées par-dessus les coureurs « du dessous »
+  CourseView.prototype._otile = function (tx, ty, allowRender) {
+    const key = tx + ',' + ty; let t = this.otiles.get(key);
+    if (t) { this.otiles.delete(key); this.otiles.set(key, t); return t; }
+    if (!allowRender) return null;
+    const px = Math.round(TILE * this.dpr); const c = document.createElement('canvas'); c.width = c.height = px;
+    const g = c.getContext('2d'); const s = this.z * this.dpr, ox = tx * TILE / this.z, oy = ty * TILE / this.z;
+    g.setTransform(s, 0, 0, s, -ox * s, -oy * s); world(this.course).drawOverlay(g);
+    this.otiles.set(key, c); while (this.otiles.size > 24) this.otiles.delete(this.otiles.keys().next().value);
     return c;
   };
   CourseView.prototype.frame = function (t) {
@@ -607,10 +878,14 @@
     const sc = Math.min(1.3, Math.max(0.8, z / 2.2));
     const list = [...this.smooth.map.values()].sort((a, b) => (a.r.isMe ? 1 : 0) - (b.r.isMe ? 1 : 0));
     const tags = [];
-    list.forEach((s) => {
+    // couches : « base » sous les ponts, « top » sur le pont / la descente au-dessus du tunnel, « tunnel » caché (soi-même en transparence)
+    const layerOf = (s) => (W.riderLayer ? W.riderLayer(s.d) : 'base');
+    const drawRider = (s) => {
       const r = s.r, q = W.posAt(s.d); const lane = r.lane != null ? r.lane : laneFor(r.id);
       const [x, y] = toScr(q.x - Math.sin(q.ang) * lane, q.y + Math.cos(q.ang) * lane);
       if (x < -40 || x > this.w + 40 || y < -40 || y > this.h + 40) return;
+      const ly = layerOf(s); if (ly === 'tunnel' && !r.isMe) return;
+      ctx.globalAlpha = ly === 'tunnel' ? 0.55 : 1;
       const k = (r.isMe || r.id === this.follow ? 1.3 : 1) * sc;
       if (r.isMe) { ctx.beginPath(); ctx.arc(x, y, 30, 0, Math.PI * 2); ctx.fillStyle = 'rgba(29,106,191,.22)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke(); }
       ctx.save(); ctx.translate(x, y); ctx.rotate(q.ang); ctx.scale(k, k);
@@ -620,12 +895,24 @@
       ctx.beginPath(); ctx.ellipse(-0.5, 0, 6.5, 8, 0, 0, Math.PI * 2); ctx.fillStyle = r.color; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.stroke();
       ctx.beginPath(); ctx.arc(5, 0, 4, 0, Math.PI * 2); ctx.fillStyle = '#f4f1ea'; ctx.fill(); ctx.strokeStyle = r.color; ctx.stroke();
       ctx.restore();
+      ctx.globalAlpha = 1;
       if (r.isMe) tags.push({ x, y, txt: 'VOUS', me: true });
       else if (this.labels === 'all' || r.id === this.follow) tags.push({ x, y, txt: r.name, me: false });
-    });
-    // ligne de départ
+    };
+    list.filter((s) => layerOf(s) === 'base').forEach(drawRider);
+    if (W.drawOverlay) { // ponts, tunnel et arches par-dessus
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+        let ot = this.otiles.has(tx + ',' + ty) ? this._otile(tx, ty, false) : null;
+        if (!ot && budget > 0) { ot = this._otile(tx, ty, true); budget--; }
+        if (ot) ctx.drawImage(ot, Math.round((tx * TILE - ox) * dpr), Math.round((ty * TILE - oy) * dpr), Math.round(TILE * dpr), Math.round(TILE * dpr));
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    list.filter((s) => layerOf(s) !== 'base').forEach(drawRider);
+    // ligne de départ (les parcours avec arches la dessinent déjà)
     const [sx, sy] = toScr(W.start.x, W.start.y);
-    if (sx > 60 && sx < this.w - 60 && sy > 80 && sy < this.h - 40) tags.push({ x: sx, y: sy - 36, txt: 'DÉPART · ARRIVÉE', start: true });
+    if (!W.drawOverlay && sx > 60 && sx < this.w - 60 && sy > 80 && sy < this.h - 40) tags.push({ x: sx, y: sy - 36, txt: 'DÉPART · ARRIVÉE', start: true });
     ctx.font = '700 14px "Barlow Condensed", "Arial Narrow", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     tags.forEach((g) => {
       const w = ctx.measureText(g.txt).width + 18, h = 22, x = g.x, y = g.start ? g.y : g.y - (g.me ? 44 : 30);
@@ -650,7 +937,7 @@
   };
   MiniMap.prototype._prepare = function () {
     const r = this.cv.getBoundingClientRect(); if (!r.width) return false;
-    const C = getCourse(this.course), VB = C.vb;
+    const C = getCourse(this.course), VB = vbOf(this.course);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.cv.width = Math.round(r.width * dpr); this.cv.height = Math.round(r.height * dpr);
     this.s = Math.max(r.width / VB.w, r.height / VB.h); this.dpr = dpr; this.w = r.width; this.h = r.height;
@@ -658,11 +945,12 @@
     const b = document.createElement('canvas'); b.width = this.cv.width; b.height = this.cv.height;
     const g = b.getContext('2d'); const k = this.s * dpr;
     const W = world(this.course);
-    g.setTransform(k, 0, 0, k, this.ox * dpr, this.oy * dpr); drawMini(g, W);
+    g.setTransform(k, 0, 0, k, this.ox * dpr, this.oy * dpr); (W.drawMini || drawMini)(g, W);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const lbl = (txt, wx, wy) => { const x = wx * this.s + this.ox, y = wy * this.s + this.oy; g.font = '700 12px "Barlow Condensed", "Arial Narrow", sans-serif'; const w = g.measureText(txt).width + 14; g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); if (g.roundRect) g.roundRect(x - w / 2, y - 9, w, 18, 5); else g.rect(x - w / 2, y - 9, w, 18); g.fill(); g.fillStyle = '#1b2430'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x, y + 1); };
     C.labels.forEach((l) => lbl(l[0], l[1], l[2]));
     C.kms.forEach((n) => { const p = W.posAt(n * 1000); const x = p.x * this.s + this.ox, y = p.y * this.s + this.oy; g.beginPath(); g.arc(x, y, 8, 0, Math.PI * 2); g.fillStyle = '#14171c'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = '700 11px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), x, y + 0.5); });
+    (C.markers || []).forEach(([m, col]) => { const p = W.posAt(m); const x = p.x * this.s + this.ox, y = p.y * this.s + this.oy; g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fillStyle = col; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); });
     const sp = W.start; const sx = sp.x * this.s + this.ox, sy = sp.y * this.s + this.oy;
     for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#fff' : '#14171c'; g.fillRect(sx - 8 + i * 8, sy - 8 + j * 8, 8, 8); }
     g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(sx - 8, sy - 8, 16, 16);
@@ -706,26 +994,36 @@
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (this.cv.width !== Math.round(r.width * dpr)) { this.cv.width = Math.round(r.width * dpr); this.cv.height = Math.round(r.height * dpr); }
     const g = this.ctx, w = r.width, h = r.height, X0 = 30, X1 = w - 18, YB = h - 18, YT = 8;
-    const lap = W.course.lap, maxE = 100, ys = (YB - YT) / maxE;
-    const X = (f) => X0 + f * (X1 - X0), Y = (e) => YB - e * ys;
+    const st = W.course.elevStyle || { min: 0, max: 100, ticks: [25, 50, 75, 100], step: W.course.km / 5 };
+    const lap = W.course.lap, ys = (YB - YT) / (st.max - st.min);
+    const X = (f) => X0 + f * (X1 - X0), Y = (e) => YB - (e - st.min) * ys;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     g.font = '500 10.5px Barlow, system-ui, sans-serif'; g.fillStyle = '#9fb0c0'; g.textAlign = 'right'; g.textBaseline = 'middle';
-    [25, 50, 75, 100].forEach((e) => { g.strokeStyle = 'rgba(255,255,255,0.16)'; g.setLineDash([2, 4]); g.beginPath(); g.moveTo(X0, Y(e)); g.lineTo(X1, Y(e)); g.stroke(); g.fillText(String(e), X0 - 5, Y(e)); });
-    g.setLineDash([]); g.fillText('0', X0 - 5, YB);
+    st.ticks.forEach((e) => { g.strokeStyle = 'rgba(255,255,255,0.16)'; g.setLineDash([2, 4]); g.beginPath(); g.moveTo(X0, Y(e)); g.lineTo(X1, Y(e)); g.stroke(); g.fillText(String(e), X0 - 5, Y(e)); });
+    g.setLineDash([]); if (st.ticks[0] - st.min > (st.max - st.min) * 0.2) g.fillText(String(st.min), X0 - 5, YB); // pas de chevauchement avec la 1re graduation
     const f = (((dist % lap) + lap) % lap) / lap, cx = X(f);
     const area = new Path2D(); area.moveTo(X0, YB);
     for (let i = 0; i <= 120; i++) { const t = i / 120; area.lineTo(X(t), Y(W.elev(t))); }
     area.lineTo(X1, YB); area.closePath();
-    g.save(); g.beginPath(); g.rect(cx, 0, w, h); g.clip(); g.fillStyle = '#2c4d78'; g.fill(area); g.restore();
-    g.save(); g.beginPath(); g.rect(0, 0, cx, h); g.clip(); g.fillStyle = '#4a97ec'; g.fill(area); g.restore();
+    if (st.grade && W.gradeM) { // barres colorées selon la pente
+      const gc = (gr) => (gr < -0.5 ? (gr > -5 ? '#5aa9e6' : gr > -10 ? '#3a7bd5' : '#2b4fa8') : gr <= 3 ? '#2e8b2e' : gr <= 5 ? '#3ddc4a' : gr <= 7 ? '#ffee33' : gr <= 9 ? '#ff9f1c' : gr <= 11 ? '#e0501c' : '#8b0f1e');
+      const n = 180, cw = (X1 - X0) / n;
+      for (let c = 0; c < n; c++) { const m = (c + 0.5) * lap / n, a = W.altM(m); g.fillStyle = gc(W.gradeM(m)); g.fillRect(X0 + c * cw, Y(a), cw + 0.4, YB - Y(a)); }
+      (st.markers || []).forEach(([m, col, txt]) => { const x = X(m / lap); g.strokeStyle = col; g.lineWidth = 1.4; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, Y(W.altM(m)) - 3); g.lineTo(x, YT); g.stroke(); g.setLineDash([]); g.fillStyle = col; g.font = '700 10.5px Barlow, sans-serif'; g.textAlign = m > lap / 2 ? 'right' : 'left'; g.textBaseline = 'top'; g.fillText(txt, m > lap / 2 ? x - 4 : x + 4, YT); });
+      g.font = '500 10.5px Barlow, system-ui, sans-serif';
+    } else {
+      g.save(); g.beginPath(); g.rect(cx, 0, w, h); g.clip(); g.fillStyle = '#2c4d78'; g.fill(area); g.restore();
+      g.save(); g.beginPath(); g.rect(0, 0, cx, h); g.clip(); g.fillStyle = '#4a97ec'; g.fill(area); g.restore();
+    }
     g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(X0, YB); g.lineTo(X1, YB); g.stroke();
     const cy = Y(W.elev(f));
     g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx, YB); g.stroke();
     g.beginPath(); g.arc(cx, cy, 4.5, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#1d6abf'; g.lineWidth = 2; g.stroke();
     g.fillStyle = '#9fb0c0'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    const km = lap / 1000; for (let k = 0; k <= km; k += km / 5) g.fillText(k === km ? km + ' km' : String(k), X(k / km), h - 4);
+    const km = lap / 1000, stp = st.step || km / 5; for (let k = 0; k <= km + 1e-6; k += stp) g.fillText(k === km ? km + ' km' : String(k), X(k / km), h - 4);
   };
 
   const list = () => Object.values(COURSES).map((c) => ({ id: c.id, name: c.name, km: c.km }));
-  root.Course = { LAP, world, get: getCourse, list, elevAt, speedFromPower, colorFor, initials, groupFormation, CourseView, MiniMap, ElevChart };
+  const section = (id, dist) => { const W = world(id); return W.section ? W.section(dist) : null; };
+  root.Course = { LAP, world, get: getCourse, list, elevAt, vbOf, section, speedFromPower, colorFor, initials, groupFormation, CourseView, MiniMap, ElevChart };
 })(window);
