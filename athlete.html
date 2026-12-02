@@ -391,6 +391,12 @@ form { display: grid; gap: 14px; }
   }
   $('vCourse').addEventListener('click', () => setView('course'));
   $('vSeance').addEventListener('click', () => setView('seance'));
+  // position du peloton envoyée par l'hôte (watts moyens du groupe), extrapolée entre deux mises à jour
+  function groupPos(now, moving) {
+    const g = sess && sess.group; if (!g || g.d == null || !g.t) return null;
+    const age = Math.min(Math.max((now - g.t) / 1000, 0), 3);
+    return { d: g.d + (moving ? (g.v / 3.6) * age : 0), v: moving ? g.v : 0, w: g.w };
+  }
   function courseRiders(now, moving) {
     const nowP = performance.now(); const list = [];
     list.push({ id: Net.uid, name: me.name || 'Moi', color: '#1d6abf', dist: myDist, speed: mySpeed, at: nowP, isMe: true, watts: null });
@@ -399,7 +405,7 @@ form { display: grid; gap: 14px; }
       list.push({ id: uid, name: r.name || '?', color: Course.colorFor(r.name || uid), dist: r.dist, speed: r.spd || 0, at: nowP - Math.max(0, now - r.t), isMe: false, watts: r.power });
     });
     // mode Groupe choisi par l'hôte : tout le monde roule ensemble
-    if (sess && sess.mode === 'group') return Course.groupFormation(list, moving, nowP).list;
+    if (sess && sess.mode === 'group') return Course.groupFormation(list, moving, nowP, groupPos(now, moving) || undefined).list;
     return list;
   }
   const softReset = () => { soft.on = true; soft.level = null; soft.lowSince = 0; soft.last = 0; };
@@ -818,9 +824,10 @@ form { display: grid; gap: 14px; }
     $('cNext').textContent = nx ? `${segLabel(nx)} · ${nx.p0 == null ? 'libre' : Math.round(nx.p0 * me.ftp * intensity) + ' W'} · dans ${fmt(o.rem)}` : (W ? 'Fin de la séance' : '–');
     $('cTime').textContent = W ? fmt(W.total) : '0:00'; $('cEl').textContent = fmt(o.t);
     if (cProfile) cProfile.cursor(o.t);
-    $('cSpd').textContent = nf(mySpeed, 1);
+    const gp = group ? groupPos(now, o.running) : null; // en mode Groupe : vitesse et distance du peloton
+    $('cSpd').textContent = nf(gp ? gp.v : mySpeed, 1);
     $('cAvg').textContent = avgTime >= 1 ? Math.round(avgSum / avgTime) : '–';
-    $('cTot').textContent = nf(myDist / 1000, 2);
+    $('cTot').textContent = nf((gp ? gp.d : myDist) / 1000, 2);
     if (performance.now() - lastRankAt > 500) { // classement et minicarte 2 fois par seconde
       lastRankAt = performance.now();
       miniMap.draw(list, Net.uid);

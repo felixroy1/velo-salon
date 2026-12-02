@@ -272,7 +272,26 @@
   $('vCourse').addEventListener('click', () => setView('course'));
   $('cFollow').addEventListener('change', (e) => { follow = e.target.value; });
   function syncRaceMode() { $('mRace').setAttribute('aria-pressed', String(raceMode === 'race')); $('mGroup').setAttribute('aria-pressed', String(raceMode === 'group')); }
-  function setRaceMode(m) { raceMode = m; store.set('raceMode', m); syncRaceMode(); if (online && room) Net.update(sessPath(), { mode: m }).catch(() => {}); }
+  function setRaceMode(m) {
+    if (m === 'group' && raceMode !== 'group') { grp.d = meanRiderDist(); grp.session = sess.startAt; } // le peloton part de la position moyenne
+    raceMode = m; store.set('raceMode', m); syncRaceMode(); if (online && room) Net.update(sessPath(), { mode: m }).catch(() => {});
+  }
+  // ---------- Mode Groupe : watts moyens de tous → vitesse du peloton (avec la pente à sa position), envoyée à tous
+  const grp = { d: 0, v: 0, session: null, lastAt: 0, lastPub: 0, watts: null };
+  const liveRiders = () => { const now = Net.now(); return Object.values(riders || {}).filter((r) => r && r.t && now - r.t < 20000); };
+  const meanRiderDist = () => { const l = liveRiders().filter((r) => r.dist != null); return l.length ? l.reduce((a, r) => a + r.dist, 0) / l.length : 0; };
+  function stepGroup(moving) {
+    const nowP = performance.now(); const dt = grp.lastAt ? Math.min((nowP - grp.lastAt) / 1000, 1) : 0; grp.lastAt = nowP;
+    if (raceMode !== 'group') return;
+    if (moving && sess.startAt !== grp.session) { grp.session = sess.startAt; grp.d = 0; grp.v = 0; } // nouveau départ
+    const ws = liveRiders().filter((r) => r.power != null).map((r) => r.power);
+    grp.watts = ws.length ? ws.reduce((a, b) => a + b, 0) / ws.length : null;
+    const e = Course.elevAt(mapId, grp.d);
+    const vT = moving && ws.length ? Course.speedFromPower(grp.watts, 83, e ? e.grade : 0) : 0;
+    grp.v += (vT - grp.v) * Math.min(1, dt * 2); if (!moving) grp.v = 0;
+    if (moving) grp.d += (grp.v / 3.6) * dt;
+    if (online && room && nowP - grp.lastPub > 1000) { grp.lastPub = nowP; Net.update(sessPath(), { group: { d: Math.round(grp.d * 10) / 10, v: Math.round(grp.v * 10) / 10, w: grp.watts == null ? null : Math.round(grp.watts), t: Net.TS } }).catch(() => {}); }
+  }
   $('mRace').addEventListener('click', () => setRaceMode('race'));
   $('mGroup').addEventListener('click', () => setRaceMode('group'));
   syncRaceMode();
@@ -285,9 +304,9 @@
     const now = Net.now(), nowP = performance.now();
     const list = Object.entries(riders || {}).filter(([, r]) => r && r.dist != null && r.t && now - r.t < 20000)
       .map(([uid, r]) => ({ id: uid, name: r.name || '?', color: Course.colorFor(r.name || uid), dist: r.dist, speed: r.spd || 0, at: nowP - Math.max(0, now - r.t), isMe: false, watts: r.power, ftp: r.ftp }));
-    const grp = raceMode === 'group' ? Course.groupFormation(list, o.moving, nowP) : null;
-    const shown = grp ? grp.list : list;
-    courseView.labels = grp ? 'follow' : 'all'; // peloton serré : seulement le nom de l'athlète suivi
+    const grpF = raceMode === 'group' ? Course.groupFormation(list, o.moving, nowP, { d: grp.d, v: grp.v }) : null;
+    const shown = grpF ? grpF.list : list;
+    courseView.labels = grpF ? 'follow' : 'all'; // peloton serré : seulement le nom de l'athlète suivi
     courseView.setRiders(shown, o.moving, follow || null);
     $('cOnline').textContent = `${list.length} coureur${list.length > 1 ? 's' : ''} en ligne`;
     // liste « Caméra » mise à jour quand les athlètes changent
@@ -308,19 +327,19 @@
     $('cNext').textContent = nx ? `${segLabel(nx)} · ${pctText(nx)} · dans ${fmt(o.rem)}` : (W ? 'Fin de la séance' : '–');
     $('cTime').textContent = W ? fmt(W.total) : '0:00'; $('cEl').textContent = fmt(o.t); if (cProfile && W) cProfile.cursor(o.t);
     const rel = (r) => (rankUnit === 'pct' && r.ftp ? (r.watts || 0) / r.ftp : (r.watts || 0)); // en mode Groupe : tri selon l'unité choisie
-    const order = grp ? list.slice().sort((a, b) => rel(b) - rel(a)) : list.slice().sort((a, b) => b.dist - a.dist); const lead = order[0];
-    const ld = grp ? grp.groupD : lead ? lead.dist : 0;
-    $('cLeadLbl').textContent = grp ? 'Mode' : 'En tête';
-    $('cLead').textContent = grp ? 'Groupe · tous ensemble' : lead ? lead.name : '–';
+    const order = grpF ? list.slice().sort((a, b) => rel(b) - rel(a)) : list.slice().sort((a, b) => b.dist - a.dist); const lead = order[0];
+    const ld = grpF ? grpF.groupD : lead ? lead.dist : 0;
+    $('cLeadLbl').textContent = grpF ? 'Mode' : 'En tête';
+    $('cLead').textContent = grpF ? `Groupe · ${grp.watts == null ? '–' : Math.round(grp.watts)} W moyens` : lead ? lead.name : '–';
     $('cTot').textContent = nf(ld / 1000, 2);
     if (performance.now() - lastRankAt > 500) {
       lastRankAt = performance.now(); miniMap.draw(shown, follow || (lead && lead.id));
-      const camR = shown.find((r) => r.id === follow) || (grp ? shown[0] : shown.slice().sort((a, b) => b.dist - a.dist)[0]);
+      const camR = shown.find((r) => r.id === follow) || (grpF ? shown[0] : shown.slice().sort((a, b) => b.dist - a.dist)[0]);
       const e = Course.elevAt(mapId, camR ? camR.dist : 0);
       const sec = Course.section(mapId, camR ? camR.dist : 0); $('cSec').hidden = !sec;
       if (sec) { $('cSec').textContent = sec[0]; $('cSec').style.color = sec[1]; }
       if (e) { elevChart.draw(mapId, camR ? camR.dist : 0); $('cElevTxt').textContent = `${Math.round(e.alt)} m · ${e.grade >= 0.05 ? '+' : e.grade <= -0.05 ? '−' : ''}${nf(Math.abs(e.grade), 1)} %`; }
-      document.querySelector('#courseSec .c-rank-h b').textContent = grp ? (rankUnit === 'pct' ? 'GROUPE · % FTP' : 'GROUPE · WATTS') : 'CLASSEMENT';
+      document.querySelector('#courseSec .c-rank-h b').textContent = grpF ? (rankUnit === 'pct' ? 'GROUPE · % FTP' : 'GROUPE · WATTS') : 'CLASSEMENT';
       $('cRankTxt').textContent = `${order.length} coureur${order.length > 1 ? 's' : ''}`;
       $('cRows').innerHTML = order.length ? order.map((r, j) => `<div class="rk${r.id === follow ? ' me' : ''}"><span class="p">${j + 1}</span><span class="av" style="background:${r.color}">${escapeHtml(Course.initials(r.name))}</span><span class="nm">${escapeHtml(r.name)}</span><span class="v">${unitVal(r)}</span><span class="v">${nf(r.speed || 0, 1)}</span></div>`).join('')
         : '<p style="color:#9fb0c0;padding:8px">Les athlètes apparaîtront ici dès qu’ils rouleront.</p>';
@@ -468,6 +487,7 @@
     }).join('') : `<li style="--zc:var(--z3)"><span class="sw"></span><div><div class="n">Fin</div><div class="d">${done ? 'Séance terminée' : 'Dernier intervalle'}</div></div><span class="t"></span></li>`;
     $('elapsed').textContent = fmt(t); $('left').textContent = fmt(W.total - t);
     intervalBeeps(i, rem, sess.state === 'running' && started, W.segments.length);
+    stepGroup(sess.state === 'running' && started && !done);
     if (view === 'course' && courseView) renderCourse({ t, i, s, rem, cur, z, started, done, moving: sess.state === 'running' && started });
     else profile.cursor(t);
   }
