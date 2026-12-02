@@ -270,7 +270,6 @@ form { display: grid; gap: 14px; }
             </div>
             <div class="c-dist">
               <div><span class="lbl">Vitesse</span><div><b id="cSpd">0,0</b><small>km/h</small></div></div>
-              <div><span class="lbl" id="cLapLbl">Distance du tour · T1</span><div><b id="cLapD">0,00</b><small>/ 5,00 km</small></div><div class="bar"><div id="cBar"></div></div></div>
               <div><span class="lbl">Distance totale</span><div><b id="cTot">0,00</b><small>km</small></div></div>
             </div>
           </div>
@@ -769,8 +768,6 @@ form { display: grid; gap: 14px; }
     $('cTime').textContent = fmt(o.t);
     if (cProfile) cProfile.cursor(o.t);
     $('cSpd').textContent = nf(mySpeed, 1);
-    $('cLapLbl').textContent = `Distance du tour · T${Math.floor(myDist / Course.LAP) + 1}`;
-    $('cLapD').textContent = nf(lap / 1000, 2); $('cBar').style.width = `${(lap / Course.LAP) * 100}%`;
     $('cTot').textContent = nf(myDist / 1000, 2);
     if (performance.now() - lastRankAt > 500) { // classement et minicarte 2 fois par seconde
       lastRankAt = performance.now();

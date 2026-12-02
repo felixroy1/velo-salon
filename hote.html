@@ -155,7 +155,6 @@
         </div>
         <div class="c-dist">
           <div><span class="lbl">En tête</span><div><b id="cLead" style="font-size:24px">–</b></div></div>
-          <div><span class="lbl" id="cLapLbl">Tour · T1</span><div><b id="cLapD">0,00</b><small>/ 5,00 km</small></div><div class="bar"><div id="cBar"></div></div></div>
           <div><span class="lbl">Distance en tête</span><div><b id="cTot">0,00</b><small>km</small></div></div>
         </div>
       </div>
@@ -255,9 +254,8 @@
     $('cNext').textContent = nx ? `${segLabel(nx)} · ${pctText(nx)} · dans ${fmt(o.rem)}` : (W ? 'Fin de la séance' : '–');
     $('cTime').textContent = fmt(o.t); if (cProfile && W) cProfile.cursor(o.t);
     const order = list.slice().sort((a, b) => b.dist - a.dist); const lead = order[0];
-    const ld = lead ? lead.dist : 0, lap = ld % Course.LAP;
+    const ld = lead ? lead.dist : 0;
     $('cLead').textContent = lead ? lead.name : '–';
-    $('cLapLbl').textContent = `Tour · T${Math.floor(ld / Course.LAP) + 1}`; $('cLapD').textContent = nf(lap / 1000, 2); $('cBar').style.width = `${(lap / Course.LAP) * 100}%`;
     $('cTot').textContent = nf(ld / 1000, 2);
     if (performance.now() - lastRankAt > 500) {
       lastRankAt = performance.now(); miniMap.draw(list, follow || (lead && lead.id));

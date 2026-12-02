@@ -29,11 +29,18 @@
   function FirebaseNet() { this.offset = 0; this.uid = null; this.TS = null; }
   FirebaseNet.prototype.init = async function () {
     if (!root.firebase) throw new Error('Firebase n’a pas pu être chargé (vérifiez la connexion Internet).');
-    if (!firebase.apps.length) firebase.initializeApp(root.FIREBASE_CONFIG);
-    this.db = firebase.database();
+    // Page athlète : identité propre à chaque onglet (application Firebase séparée, mémorisée seulement pour l'onglet).
+    // Sinon, plusieurs onglets du même navigateur partageraient la même identité et s'écraseraient.
+    const perTab = /athlete/.test(location.pathname);
+    let app;
+    if (perTab) app = firebase.apps.find((a) => a.name === 'athlete') || firebase.initializeApp(root.FIREBASE_CONFIG, 'athlete');
+    else app = firebase.apps.find((a) => a.name === '[DEFAULT]') || firebase.initializeApp(root.FIREBASE_CONFIG);
+    const auth = app.auth();
+    if (perTab) { try { await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION); } catch (e) { /* ignoré */ } }
+    this.db = app.database();
     this.TS = firebase.database.ServerValue.TIMESTAMP;
     this.db.ref('.info/serverTimeOffset').on('value', (s) => { this.offset = s.val() || 0; });
-    const cred = await firebase.auth().signInAnonymously();
+    const cred = await auth.signInAnonymously();
     this.uid = cred.user.uid;
     return this.uid;
   };
