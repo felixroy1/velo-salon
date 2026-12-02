@@ -136,7 +136,8 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .course .c-prof .top b { font: 700 30px/1 var(--display); color: #f2f5f8; }
 .course .c-prof .chartwrap { height: 120px; }
 .course .c-dist { border-left: 1px solid rgba(255,255,255,.14); padding-left: 16px; display: grid; gap: 6px; align-content: space-between; }
-.course .c-dist b { font: 700 32px/1 var(--display); }
+.course .c-dist b { font: 700 28px/1 var(--display); }
+.course .c-dist { gap: 4px; }
 .course .c-dist small { font: 500 15px var(--display); color: #b4c2d0; margin-left: 4px; }
 .course .bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.16); margin-top: 4px; }
 .course .bar > div { height: 100%; border-radius: 3px; background: #4a97ec; width: 0; }

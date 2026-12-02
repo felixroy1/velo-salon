@@ -165,10 +165,11 @@
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="zchip" id="cZone">–</span><span style="color:#b4c2d0">% de la FTP de chacun</span></div>
         </div>
         <div class="c-prof">
-          <div class="top"><span><span class="lbl">Suivant</span>&nbsp; <span id="cNext">–</span></span><span><span class="lbl">Temps total</span>&nbsp; <b id="cTime">0:00</b></span></div>
+          <div class="top"><span><span class="lbl">Suivant</span>&nbsp; <span id="cNext">–</span></span><span><span class="lbl">Durée</span>&nbsp; <b id="cTime">0:00</b></span></div>
           <div class="chartwrap"><canvas id="cProf" aria-label="Profil de la séance"></canvas></div>
         </div>
         <div class="c-dist">
+          <div><span class="lbl">Temps écoulé</span><div><b id="cEl">0:00</b></div></div>
           <div><span class="lbl" id="cLeadLbl">En tête</span><div><b id="cLead" style="font-size:24px">–</b></div></div>
           <div><span class="lbl">Distance en tête</span><div><b id="cTot">0,00</b><small>km</small></div></div>
         </div>
@@ -283,7 +284,7 @@
     $('cZone').textContent = !W ? 'Aucune séance' : o.done ? 'Séance terminée' : `${o.z ? 'Z' + o.z.n + ' · ' : ''}${segLabel(o.s)}`;
     const nx = W && !o.done ? W.segments[o.i + 1] : null;
     $('cNext').textContent = nx ? `${segLabel(nx)} · ${pctText(nx)} · dans ${fmt(o.rem)}` : (W ? 'Fin de la séance' : '–');
-    $('cTime').textContent = fmt(o.t); if (cProfile && W) cProfile.cursor(o.t);
+    $('cTime').textContent = W ? fmt(W.total) : '0:00'; $('cEl').textContent = fmt(o.t); if (cProfile && W) cProfile.cursor(o.t);
     const rel = (r) => (rankUnit === 'pct' && r.ftp ? (r.watts || 0) / r.ftp : (r.watts || 0)); // en mode Groupe : tri selon l'unité choisie
     const order = grp ? list.slice().sort((a, b) => rel(b) - rel(a)) : list.slice().sort((a, b) => b.dist - a.dist); const lead = order[0];
     const ld = grp ? grp.groupD : lead ? lead.dist : 0;

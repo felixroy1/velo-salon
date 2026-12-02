@@ -256,6 +256,7 @@ form { display: grid; gap: 14px; }
         <div class="tile"><span class="label">Toi</span><span class="big" id="ePower">–</span><span id="eDelta" class="hint"></span></div>
         <div class="tile"><span class="label">Cadence</span><span class="big" id="eCad">–</span></div>
         <div class="tile" id="eHrTile" hidden><span class="label">Cardio</span><span class="big" id="eHr">–</span></div>
+        <div class="tile"><span class="label">Temps écoulé</span><span class="big" id="eEl">0:00</span></div>
       </div>
 
       <div class="panel chartp"><div class="chartwrap"><canvas id="eChart" aria-label="Profil de la séance en watts"></canvas></div></div>
@@ -277,10 +278,11 @@ form { display: grid; gap: 14px; }
               <div class="tgt"><span class="lbl" id="cTgtLbl">Cible</span><b id="cTgt">–</b><span id="cDelta" style="font-size:14px"></span></div>
             </div>
             <div class="c-prof">
-              <div class="top"><span><span class="lbl">Suivant</span>&nbsp; <span id="cNext">–</span></span><span><span class="lbl">Temps total</span>&nbsp; <b id="cTime">0:00</b></span></div>
+              <div class="top"><span><span class="lbl">Suivant</span>&nbsp; <span id="cNext">–</span></span><span><span class="lbl">Durée</span>&nbsp; <b id="cTime">0:00</b></span></div>
               <div class="chartwrap"><canvas id="cProf" aria-label="Profil de la séance avec ta position"></canvas></div>
             </div>
             <div class="c-dist">
+              <div><span class="lbl">Temps écoulé</span><div><b id="cEl">0:00</b></div></div>
               <div><span class="lbl">Km parcourus</span><div><b id="cTot">0,00</b><small>km</small></div></div>
               <div><span class="lbl">Watts moyens</span><div><b id="cAvg">–</b><small>W</small></div></div>
               <div><span class="lbl">Vitesse</span><div><b id="cSpd">0,0</b><small>km/h</small></div></div>
@@ -755,6 +757,7 @@ form { display: grid; gap: 14px; }
         return `<div style="--zc:${zVar(zoneOf(segAvg(n)))}"><span class="sw"></span><span><b>${wtxt}</b> <span class="hint">${escapeHtml(segLabel(n))} · dans ${fmt(k === 0 ? rem : n.start - (started ? t : 0))}</span></span><b>${fmt(n.dur)}</b></div>`;
       }).join('') : `<span class="hint">${W ? (done ? 'Séance terminée.' : 'Dernier intervalle.') : 'La séance apparaîtra ici dès que l’hôte l’aura choisie.'}</span>`;
       if (profile && view !== 'course') profile.cursor(t);
+      $('eEl').textContent = fmt(t);
       // --- distance virtuelle (remise à zéro à chaque nouveau départ)
       const nowP = performance.now(); const dtD = lastDistAt ? Math.min((nowP - lastDistAt) / 1000, 1) : 0; lastDistAt = nowP;
       if (sess && sess.startAt && sess.startAt !== distSession && running) { distSession = sess.startAt; myDist = 0; avgSum = 0; avgTime = 0; }
@@ -800,7 +803,7 @@ form { display: grid; gap: 14px; }
     } else $('cDelta').textContent = '';
     const nx = W && !o.done ? W.segments[o.i + 1] : null;
     $('cNext').textContent = nx ? `${segLabel(nx)} · ${nx.p0 == null ? 'libre' : Math.round(nx.p0 * me.ftp * intensity) + ' W'} · dans ${fmt(o.rem)}` : (W ? 'Fin de la séance' : '–');
-    $('cTime').textContent = fmt(o.t);
+    $('cTime').textContent = W ? fmt(W.total) : '0:00'; $('cEl').textContent = fmt(o.t);
     if (cProfile) cProfile.cursor(o.t);
     $('cSpd').textContent = nf(mySpeed, 1);
     $('cAvg').textContent = avgTime >= 1 ? Math.round(avgSum / avgTime) : '–';
