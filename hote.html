@@ -94,6 +94,10 @@
         Plein écran
       </button>
       <button id="resetBtn" disabled>Recommencer</button>
+      <button id="skipBtn" disabled title="Passer à l'intervalle suivant (touche →)">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7V5zM18 5v14"/></svg>
+        Intervalle suivant
+      </button>
       <button id="startBtn" class="primary">Démarrer (3, 2, 1)</button>
     </div>
   </header>
@@ -373,11 +377,26 @@
     disarm(); sess = { state: 'idle', startAt: 0, pausedElapsed: 0 }; publish(false); updateButtons(); render();
   }
   function disarm() { clearTimeout(resetArmed); resetArmed = null; $('resetBtn').textContent = 'Recommencer'; $('resetBtn').classList.remove('warn'); }
+  // Passer à l'intervalle suivant : on décale l'heure de départ partagée, tous les athlètes suivent
+  function canSkip() {
+    if (!W) return false;
+    const now = Net.now();
+    if (!(sess.state === 'paused' || (sess.state === 'running' && UI.countdownOf(sess, now) <= 0))) return false;
+    return UI.segIndexAt(W, Math.min(elapsed(), W.total - 0.001)) < W.segments.length - 1;
+  }
+  function skipInterval() {
+    if (!canSkip()) return;
+    const i = UI.segIndexAt(W, Math.min(elapsed(), W.total - 0.001)); const next = W.segments[i + 1].start + 0.05;
+    if (sess.state === 'paused') sess = { state: 'paused', startAt: sess.startAt, pausedElapsed: next };
+    else sess = { state: 'running', startAt: Net.now() - next * 1000, pausedElapsed: 0 };
+    UI.beep(990, 0.25); publish(false); render();
+  }
   function updateButtons() {
     const counting = UI.countdownOf(sess, Net.now()) > 0;
     const b = $('startBtn'); b.disabled = counting || !W;
     b.textContent = counting ? 'Départ…' : { idle: 'Démarrer (3, 2, 1)', running: 'Pause', paused: 'Reprendre', done: 'Relancer' }[sess.state];
     $('resetBtn').disabled = sess.state === 'idle';
+    $('skipBtn').disabled = !canSkip();
     const lock = !canChange(); $('importBtn').style.opacity = lock ? 0.45 : 1; $('file').disabled = lock;
     $('stateTag').hidden = sess.state !== 'paused';
   }
@@ -534,6 +553,8 @@
     const d = document; const p = d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen && d.documentElement.requestFullscreen();
     if (p && p.catch) p.catch(() => {});
   });
+  $('skipBtn').addEventListener('click', skipInterval);
+  document.addEventListener('keydown', (e) => { if (e.code === 'ArrowRight' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !$('inviteDlg').open) { e.preventDefault(); skipInterval(); } });
   document.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName) && !$('inviteDlg').open) { e.preventDefault(); onPrimary(); } });
   let dragDepth = 0;
   addEventListener('dragenter', (e) => { if ([...e.dataTransfer.types].includes('Files') && canChange()) { dragDepth++; $('drop').hidden = false; } });
