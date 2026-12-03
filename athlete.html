@@ -102,6 +102,9 @@ form { display: grid; gap: 14px; }
 .ride.as-course > * { grid-area: auto !important; }
 .ride:not(.as-course) > .course { display: none !important; }
 .ride > .course { grid-column: 1 / -1; }
+.embed body { padding: 10px max(10px, env(safe-area-inset-right, 0px)) 10px max(10px, env(safe-area-inset-left, 0px)); }
+.embed header.top { display: none !important; }
+.embed .count { display: none !important; } /* le décompte s'affiche déjà sur l'écran de l'hôte */
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .seg button { border: none; border-radius: 0; padding: 10px 18px; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
@@ -334,6 +337,7 @@ form { display: grid; gap: 14px; }
   const $ = (id) => document.getElementById(id);
   const { store, zoneOf, zVar, segAvg, segLabel, r100, fmt, escapeHtml } = UI;
   const qs = new URLSearchParams(location.search);
+  if (qs.has('embed')) { document.documentElement.classList.add('embed'); window.__mute = true; } // intégrée dans l'écran de l'hôte
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
   // ---------- État

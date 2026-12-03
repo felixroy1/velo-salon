@@ -56,6 +56,14 @@
 :root:fullscreen body, :root:-webkit-full-screen body { background: var(--bg); color: var(--fg); }
 .mapsel { font: 600 15px var(--body); padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
 .mapsel:disabled { opacity: .6; cursor: not-allowed; }
+.persobar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.persobar .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.persobar .seg button { border: none; border-radius: 0; padding: 9px 14px; }
+.persobar .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.perso { flex: 1; min-height: 0; }
+.perso iframe { display: block; width: 100%; height: max(640px, calc(100vh - 200px)); border: 1px solid var(--line); border-radius: 16px; background: var(--bg); }
+/* séance perso affichée : on masque les vues du groupe */
+.app.perso-on #mainSec, .app.perso-on #profileSec, .app.perso-on #emptyState, .app.perso-on #courseSec { display: none !important; }
 .roombar .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .roombar .seg button { border: none; border-radius: 0; padding: 10px 16px; }
 .roombar .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
@@ -116,6 +124,17 @@
     </div>
     <a class="btn" id="boardLink" href="tableau.html" target="_blank" rel="noopener">Tableau des watts ↗</a>
   </div>
+
+  <div class="persobar">
+    <span class="label">Mon entraînement</span>
+    <div class="seg" role="group" aria-label="Vue du groupe ou séance perso">
+      <button id="pOff" aria-pressed="true">Vue du groupe</button><button id="pOn" aria-pressed="false">Ma séance perso</button>
+    </div>
+    <span class="hint" id="persoHint">Roule toi aussi : connecte ton home trainer et apparais dans le classement comme les athlètes.</span>
+  </div>
+  <section id="persoSec" class="perso" hidden>
+    <iframe id="persoFrame" title="Ma séance perso" allow="bluetooth; fullscreen; screen-wake-lock; autoplay"></iframe>
+  </section>
 
   <div id="netNotice"></div>
   <div id="notices"></div>
@@ -258,8 +277,24 @@
   let rankUnit = store.get('hostRankUnit') === 'pct' ? 'pct' : 'w';
   let riders = {}, courseView = null, miniMap = null, cProfile = null, follow = '', lastRankAt = 0, followSig = '';
   const nf = (v, d) => v.toFixed(d).replace('.', ',');
+  // ---------- Ma séance perso : la vraie page athlète intégrée (mêmes fonctions, toujours à jour)
+  let perso = false, persoSrc = '';
+  function persoUrl() { return room ? `athlete.html?salle=${encodeURIComponent(room.code)}&pin=${encodeURIComponent(room.pin)}&embed${Net.TEST ? '&test' : ''}` : ''; }
+  function setPerso(on) {
+    perso = on;
+    $('pOff').setAttribute('aria-pressed', String(!on)); $('pOn').setAttribute('aria-pressed', String(on));
+    document.querySelector('.app').classList.toggle('perso-on', on); $('persoSec').hidden = !on;
+    if (on) {
+      if (!room) { $('persoHint').textContent = 'La salle n’est pas prête : attends qu’elle soit créée.'; return; }
+      const u = persoUrl(); if (u !== persoSrc) { persoSrc = u; $('persoFrame').src = u; } // chargée une fois : la connexion au home trainer reste active
+      if (courseView) courseView.stop();
+    } else setView(view);
+  }
+  $('pOff').addEventListener('click', () => setPerso(false));
+  $('pOn').addEventListener('click', () => setPerso(true));
   function setView(v) {
     view = v; store.set('hostView', v);
+    if (perso) { $('vSeance').setAttribute('aria-pressed', String(v !== 'course')); $('vCourse').setAttribute('aria-pressed', String(v === 'course')); setPerso(false); return; }
     $('vSeance').setAttribute('aria-pressed', String(v !== 'course')); $('vCourse').setAttribute('aria-pressed', String(v === 'course'));
     $('courseSec').hidden = v !== 'course';
     $('mainSec').hidden = v === 'course' || !W; $('profileSec').hidden = v === 'course' || !W; $('emptyState').hidden = v === 'course' || !!W;
@@ -520,6 +555,7 @@
       }
     }
     room = r; store.set('room', JSON.stringify({ code: r.code, pin: r.pin, hostCode: r.hostCode }));
+    if (persoSrc && persoUrl() !== persoSrc) { persoSrc = ''; if (perso) setPerso(true); } // nouveau PIN ou nouvelle salle : recharger la séance perso
     $('roomCode').textContent = r.code; $('inviteBtn').disabled = false;
     if (unsubRiders) unsubRiders();
     unsubRiders = Net.on(Net.room(r.key) + '/riders', (v) => {

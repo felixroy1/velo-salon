@@ -61,7 +61,7 @@
   let ctx = null; let soundOn = store.get('sound') !== 'off';
   function unlockAudio() { if (!ctx) { try { ctx = new (root.AudioContext || root.webkitAudioContext)(); } catch (e) { ctx = null; } } if (ctx && ctx.resume) ctx.resume(); }
   function beep(freq, dur) {
-    if (!soundOn || !ctx) return;
+    if (!soundOn || !ctx || root.__mute) return;
     const o = ctx.createOscillator(), g = ctx.createGain(); const t = ctx.currentTime;
     o.type = 'sine'; o.frequency.value = freq; g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(0.35, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);

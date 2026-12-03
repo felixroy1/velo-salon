@@ -756,7 +756,7 @@
   function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function colorFor(name) { let h = hashStr(String(name)) % 360; if (h > 190 && h < 240) h = (h + 60) % 360; return `hsl(${h}, 62%, 40%)`; }
   const laneFor = (id) => [0, -6.5, 6.5][hashStr(String(id)) % 3];
-  const initials = (name) => { const p = String(name || '?').trim().split(/\s+/); return ((p[0] || '?').charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); };
+  const initials = (name) => { const p = String(name || '?').trim().split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean); return ((p[0] || '?').charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); };
 
   // Vitesse sur le plat (km/h) : P = (Crr·m·g + ½·ρ·CdA·v²)·v, résolu par Newton
   function speedFromPower(P, mass, gradePct) {
