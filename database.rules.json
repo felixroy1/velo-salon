@@ -47,6 +47,15 @@
           ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('seconds').isNumber() && newData.child('seconds').val() >= (data.exists() ? data.child('seconds').val() : 0) && newData.child('seconds').val() <= (data.exists() ? data.child('seconds').val() : 0) + 180"
         }
       }
+    },
+    "records": {
+      ".read": "auth != null",
+      "$course": {
+        "$key": {
+          ".write": "auth != null && newData.exists() && (!data.exists() || newData.child('time').val() < data.child('time').val())",
+          ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('time').isNumber() && newData.child('time').val() >= 60"
+        }
+      }
     }
   }
 }

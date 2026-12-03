@@ -94,7 +94,7 @@
   MockNet.prototype.update = async function (p, v) { for (const k of Object.keys(v)) await this.set(`${p}/${k}`, v[k]); };
   MockNet.prototype.remove = function (p) { return this.set(p, null); };
   MockNet.prototype.on = function (p, cb) { const s = { p, cb }; this.subs.push(s); cb(this._read(p)); return () => { this.subs = this.subs.filter((x) => x !== s); }; };
-  MockNet.prototype.transaction = async function (p, fn) { const v = fn(this._read(p)); await this.set(p, v); return v; };
+  MockNet.prototype.transaction = async function (p, fn) { const v = fn(this._read(p)); if (v === undefined) return v; await this.set(p, v); return v; };
   MockNet.prototype.removeOnDisconnect = function (p) { this._leave.push(p); };
   MockNet.prototype.onConnected = function (cb) { cb(true); };
 

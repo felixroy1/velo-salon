@@ -90,6 +90,15 @@
     </div>
   </section>
 
+  <section class="board" id="records">
+    <div class="board-head">
+      <h2>Meilleurs temps par parcours</h2>
+      <div class="seg" role="group" aria-label="Parcours" id="recTabs"></div>
+    </div>
+    <p class="hint">Meilleur tour complet de chaque athlète, fait en mode Course (chacun selon ses propres watts).</p>
+    <ol class="ranks" id="recRanks"><li class="empty">Chargement…</li></ol>
+  </section>
+
   <section class="board" id="board">
     <div class="board-head">
       <h2>Classement des heures d'entraînement</h2>
@@ -106,6 +115,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="config.js"></script>
 <script src="net.js"></script>
+<script src="map.js"></script>
 <script>
 (function () {
   'use strict';
@@ -139,7 +149,29 @@
   }
   document.getElementById('pAll').addEventListener('click', () => { period = 'total'; listen(); });
   document.getElementById('pMonth').addEventListener('click', () => { period = 'month'; listen(); });
-  Net.init().then(listen).catch(() => { document.getElementById('ranks').innerHTML = '<li class="empty">Classement indisponible pour le moment (connexion).</li>'; });
+  // ---------- Meilleurs temps par parcours
+  let recCourse = 'valdespins', recUnsub = null;
+  const hms = (t) => { t = Math.round(t); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s2 = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s2).padStart(2, '0'); };
+  document.getElementById('recTabs').innerHTML = Course.list().map((c) => `<button data-c="${c.id}" aria-pressed="${c.id === recCourse}">${esc(c.name.replace(/^Boucle (du )?/, ''))} · ${c.km} km</button>`).join('');
+  function showRecords(v) {
+    const C = Course.get(recCourse); const el = document.getElementById('recRanks');
+    const list = Object.entries(v || {}).map(([k, x]) => Object.assign({ k }, x)).filter((x) => x.time > 0).sort((a, b) => a.time - b.time);
+    if (!list.length) { el.innerHTML = `<li class="empty">Aucun tour complet sur la ${esc(C.name)} pour l’instant. Le premier à boucler un tour en mode Course ouvre le classement !</li>`; return; }
+    const top = list.slice(0, 20); const mine = list.findIndex((x) => x.k === myKey);
+    const row = (x, i) => `<li class="${i < 3 ? 'top' : ''}${x.k === myKey ? ' me' : ''}"><span class="pos">${i + 1}</span><span class="nm">${esc(x.name)}<small>${((C.lap / 1000) / (x.time / 3600)).toFixed(1).replace('.', ',')} km/h de moyenne${x.at ? ' · ' + new Date(x.at).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' }) : ''}</small></span><span class="hrs">${hms(x.time)}</span></li>`;
+    el.innerHTML = top.map(row).join('') + (mine >= 20 ? row(list[mine], mine) : '');
+  }
+  function listenRecords() {
+    if (recUnsub) recUnsub();
+    recUnsub = Net.on(`records/${recCourse}`, showRecords);
+    document.querySelectorAll('#recTabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.c === recCourse)));
+  }
+  document.getElementById('recTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { recCourse = b.dataset.c; listenRecords(); } });
+  Net.init().then(() => { listen(); listenRecords(); }).catch(() => {
+    const msg = '<li class="empty">Classement indisponible pour le moment (connexion).</li>';
+    document.getElementById('ranks').innerHTML = msg; document.getElementById('recRanks').innerHTML = msg;
+  });
+
 
   rf.addEventListener('submit', (e) => {
     e.preventDefault();

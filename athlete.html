@@ -381,6 +381,26 @@ form { display: grid; gap: 14px; }
     $('cElevBox').hidden = !Course.world(id).elev;
   }
   let avgSum = 0, avgTime = 0; // watts moyens de la séance (pendant qu'elle roule)
+  // ---------- Meilleurs temps par parcours : un tour complet fait entièrement en mode Course
+  let lapIdx = 0, lapStartT = 0, lapValid = true, lapMsg = null, lapMsgUntil = 0;
+  function submitLap(courseId, time) {
+    if (!me.name || !(time > 0)) return;
+    const key = Net.nameKey(me.name), rec = { name: me.name.trim().slice(0, 40), time: Math.round(time * 10) / 10, at: Date.now() };
+    Net.transaction(`records/${courseId}/${key}`, (cur) => (!cur || rec.time < cur.time ? rec : undefined)).catch(() => {});
+  }
+  function trackLap(t, running) {
+    if (!running) return;
+    const C = Course.get(courseId()); const k = Math.floor(myDist / C.lap);
+    if (sess && sess.mode === 'group') lapValid = false; // en mode Groupe, le tour ne compte pas
+    if (k > lapIdx) {
+      const time = t - lapStartT;
+      if (lapValid) { submitLap(C.id, time); lapMsg = `Tour bouclé en ${fmt(time)} · ${nf((C.lap / 1000) / (time / 3600), 1)} km/h`; }
+      else lapMsg = 'Tour bouclé (mode Groupe : temps non compté)';
+      lapMsgUntil = performance.now() + 10000;
+      lapIdx = k; lapStartT = t; lapValid = !(sess && sess.mode === 'group');
+    }
+  }
+
   let myDist = 0, mySpeed = 0, distSession = null, lastDistAt = 0, lastRankAt = 0;
   const nf = (v, d) => v.toFixed(d).replace('.', ',');
   function setView(v) {
@@ -781,12 +801,13 @@ form { display: grid; gap: 14px; }
       $('eEl').textContent = fmt(t);
       // --- distance virtuelle (remise à zéro à chaque nouveau départ)
       const nowP = performance.now(); const dtD = lastDistAt ? Math.min((nowP - lastDistAt) / 1000, 1) : 0; lastDistAt = nowP;
-      if (sess && sess.startAt && sess.startAt !== distSession && running) { distSession = sess.startAt; myDist = 0; avgSum = 0; avgTime = 0; }
+      if (sess && sess.startAt && sess.startAt !== distSession && running) { distSession = sess.startAt; myDist = 0; avgSum = 0; avgTime = 0; lapIdx = 0; lapStartT = 0; lapValid = !(sess.mode === 'group'); }
       if (running && pw != null) { avgSum += pw * dtD; avgTime += dtD; }
       const ev = typeof Course !== 'undefined' ? Course.elevAt(courseId(), myDist) : null; // pente du parcours
       const vNow = running && (pw != null || (ev && ev.grade < 0)) ? Course.speedFromPower(pw || 0, 83, ev ? ev.grade : 0) : 0;
       mySpeed += (vNow - mySpeed) * Math.min(1, dtD * 2); if (!running) mySpeed = 0;
       if (running) myDist += (mySpeed / 3.6) * dtD;
+      trackLap(t, running);
       if (view === 'course' && courseView) renderCourse(now, { t, i, s, rem, pNow, started, done, total, pw, running, z: s ? zoneOf(segAvg(s)) : null });
       // consigne ERG envoyée au home trainer
       if (!ergOn && trainer && trainer.canErg && trainer.connected) {
@@ -808,7 +829,7 @@ form { display: grid; gap: 14px; }
     courseView.setRiders(list, o.running, Net.uid);
     const shownMe = list.find((r) => r.isMe); const posD = shownMe ? shownMe.dist : myDist;
     const lap = ((posD % LAPM) + LAPM) % LAPM, toLine = Math.round(LAPM - lap);
-    $('cLine').textContent = toLine >= 1000 ? `${nf(toLine / 1000, 1)} km avant la ligne` : `Ligne d’arrivée dans ${toLine} m`;
+    $('cLine').textContent = lapMsg && performance.now() < lapMsgUntil ? lapMsg : toLine >= 1000 ? `${nf(toLine / 1000, 1)} km avant la ligne` : `Ligne d’arrivée dans ${toLine} m`;
     $('cOnline').textContent = `${list.length} coureur${list.length > 1 ? 's' : ''} en ligne`;
     $('cMe').style.setProperty('--zc', o.done ? 'var(--z3)' : zVar(o.z));
     $('cW').innerHTML = `${o.pw == null ? '–' : o.pw}<small>W</small>`;
