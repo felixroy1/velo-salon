@@ -638,6 +638,204 @@
     };
   }
 
+  // Boucle de Calpe (31 km) : tracé côtier Calpe → Benissa → Moraira, mer, villages, vignes, palmiers, point culminant
+  function buildCalpe() {
+    const S = 5, LEN = 31000, r1 = (n) => Math.round(n * 10) / 10;
+    let seed = 23; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const cr = (pts, closed, per) => { const n = pts.length, out = [], cnt = closed ? n : n - 1; for (let i = 0; i < cnt; i++) { const p1 = pts[i], p0 = closed ? pts[(i - 1 + n) % n] : pts[Math.max(i - 1, 0)], p2 = closed ? pts[(i + 1) % n] : pts[i + 1], p3 = closed ? pts[(i + 2) % n] : pts[Math.min(i + 2, n - 1)]; for (let k = 0; k < per; k++) { const t = k / per, t2 = t * t, t3 = t2 * t; out.push([0, 1].map((a) => 0.5 * (2 * p1[a] + (-p0[a] + p2[a]) * t + (2 * p0[a] - 5 * p1[a] + 4 * p2[a] - p3[a]) * t2 + (-p0[a] + 3 * p1[a] - 3 * p2[a] + p3[a]) * t3))); } } if (!closed) out.push(pts[n - 1]); return out; };
+    const poly = (p, c) => 'M' + p.map((q) => r1(q[0]) + ' ' + r1(q[1])).join('L') + (c ? 'Z' : '');
+    const circ = (x, y, r) => 'M' + r1(x - r) + ' ' + r1(y) + 'a' + r1(r) + ' ' + r1(r) + ' 0 1 0 ' + r1(2 * r) + ' 0a' + r1(r) + ' ' + r1(r) + ' 0 1 0 ' + r1(-2 * r) + ' 0';
+    const hh_ = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+    const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); return (hh_(xi, yi) * (1 - u) + hh_(xi + 1, yi) * u) * (1 - v) + (hh_(xi, yi + 1) * (1 - u) + hh_(xi + 1, yi + 1) * u) * v; };
+    // bruit identique à vn, avec les valeurs des nœuds précalculées sur une zone donnée (beaucoup plus rapide)
+    const vnTable = (xa, xb, ya, yb) => { const x0 = Math.floor(Math.min(xa, xb)) - 1, y0 = Math.floor(Math.min(ya, yb)) - 1, w = Math.ceil(Math.max(xa, xb)) - x0 + 3, h = Math.ceil(Math.max(ya, yb)) - y0 + 3, T = new Float32Array(w * h);
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) T[j * w + i] = hh_(i + x0, j + y0);
+      return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), o = (yi - y0) * w + (xi - x0); return (T[o] * (1 - u) + T[o + 1] * u) * (1 - v) + (T[o + w] * (1 - u) + T[o + w + 1] * u) * v; }; };
+    const smo = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+    const P = (x, y) => [(x - 840) * S, (y - 20) * S];
+
+    // tracé GPS
+    const RT = [[1097,432],[1093,452],[1085,461],[1060,459],[1040,458],[1022,455],[1012,444],[996,425],[988,410],[980,395],[975,380],[968,365],[960,352],[948,338],[930,327],[915,318],[902,308],[893,298],[889,288],[893,278],[889,268],[895,258],[903,245],[910,232],[912,220],[918,210],[925,190],[930,175],[935,160],[950,150],[960,138],[975,130],[990,122],[1000,118],[1012,122],[1030,115],[1050,105],[1075,95],[1090,88],[1105,75],[1115,73],[1125,85],[1140,100],[1160,107],[1185,113],[1200,117],[1202,135],[1203,150],[1195,165],[1185,175],[1178,185],[1195,195],[1215,202],[1228,212],[1232,225],[1230,240],[1238,255],[1248,270],[1257,284],[1251,298],[1240,308],[1222,310],[1215,320],[1200,322],[1197,335],[1212,345],[1198,355],[1183,358],[1186,370],[1172,382],[1155,392],[1147,406],[1128,420],[1110,430]];
+    const R = cr(RT.map((p) => P(p[0], p[1])), true, 10), N = R.length, cum = [0];
+    for (let i = 1; i <= N; i++) { const a = R[i - 1], b = R[i % N]; cum.push(cum[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+    const Mpt = cum.map((c) => c / cum[N] * LEN);
+    const posAt = (m) => { m = ((m % LEN) + LEN) % LEN; let lo = 0, hi = N; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (Mpt[mid] <= m) lo = mid; else hi = mid; } const a = R[lo], b = R[(lo + 1) % N], f = (m - Mpt[lo]) / ((Mpt[lo + 1] - Mpt[lo]) || 1); return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, ang: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+
+    // profil d'altitude
+    const TB = [[0,18],[.5,15],[1,9],[1.5,10],[2,28],[2.5,40],[3,63],[3.5,60],[4,55],[4.5,58],[5,70],[5.5,73],[6,97],[6.5,119],[7,122],[7.3,112],[7.6,140],[8,142],[8.2,133],[8.6,165],[9,215],[9.3,237],[9.6,233],[10,240],[10.5,235],[11,258],[11.5,259],[12,262],[12.4,274],[12.8,268],[13.5,250],[14,230],[14.5,240],[15,228],[15.5,205],[16,190],[16.4,215],[17,187],[17.5,193],[18,205],[18.6,230],[19,224],[19.5,200],[20,195],[20.5,150],[21,110],[21.5,80],[22,35],[22.1,20],[22.7,38],[23.3,35],[23.6,55],[24,70],[24.5,52],[25,48],[25.5,40],[26,25],[26.2,15],[26.6,25],[27,32],[27.5,30],[27.8,42],[28.2,35],[28.7,12],[29,8],[30,10],[30.5,8],[31,20]];
+    const lin = (k) => { let i = 0; while (i < TB.length - 2 && TB[i + 1][0] <= k) i++; const a = TB[i], b = TB[i + 1]; return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (k - a[0]) / (b[0] - a[0]))); };
+    let AS = []; for (let i = 0; i <= 620; i++) AS.push(lin(i * 0.05));
+    for (let p = 0; p < 2; p++) { const B = AS; AS = B.map((v, i) => { let s = 0, c = 0; for (let k = -2; k <= 2; k++) { const j = i + k; if (j >= 0 && j <= 620) { s += B[j]; c++; } } return s / c; }); }
+    let pk = 0; AS.forEach((v, i) => { if (v > AS[pk]) pk = i; }); const mPeak = pk * 50, aPeak = AS[pk];
+    const alt = (m) => { m = ((m % LEN) + LEN) % LEN; const s = m / 50, i = Math.floor(s); return AS[i] + (AS[Math.min(i + 1, 620)] - AS[i]) * (s - i); };
+    const grad = (m) => (alt(m + 80) - alt(m - 80)) / 160 * 100;
+
+    // côte (mer au sud et à l'est)
+    const SP = [[1450,90],[1300,120],[1290,130],[1280,200],[1275,260],[1274,300],[1268,330],[1250,345],[1236,350],[1232,362],[1222,372],[1208,380],[1196,394],[1180,408],[1168,422],[1160,436],[1150,448],[1142,462],[1141,480],[1140,500],[1132,520],[1122,527],[1110,515],[1104,495],[1100,478],[1092,472],[1070,474],[1045,473],[1022,470],[1002,462],[985,470],[960,492],[930,515],[880,545],[820,580],[800,640],[800,700],[1450,700]];
+    const SPs = cr(SP.map((p) => P(p[0], p[1])), true, 6);
+    // distance à la route par cases (même résultat qu'en parcourant tout le tracé, pour les tests de proximité)
+    const RB = 60, rbk = new Map();
+    R.forEach((p) => { const key = Math.floor(p[0] / RB) + ',' + Math.floor(p[1] / RB); let a = rbk.get(key); if (!a) { a = []; rbk.set(key, a); } a.push(p); });
+    const nearRoad = (x, y, lim) => { const bx = Math.floor(x / RB), by = Math.floor(y / RB); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = rbk.get((bx + i) + ',' + (by + j)); if (a) for (let k = 0; k < a.length; k++) if (Math.hypot(a[k][0] - x, a[k][1] - y) < lim) return true; } return false; };
+
+    // relief
+    const OX = -400, OY = -300, GW = 401, GH = 401, CS = 8, Hg = new Float32Array(GW * GH), SDg = new Float32Array(GW * GH);
+    const hp = []; for (let i = 0; i < N; i += 4) hp.push([R[i][0], R[i][1], alt(Mpt[i]), 130]);
+    [[1040,250,230,260],[1010,170,200,200],[1100,200,170,200],[930,260,190,220],[800,250,200,300],[1100,300,120,200],[1122,500,300,55]].forEach((q) => { const p = P(q[0], q[1]); hp.push([p[0], p[1], q[2], q[3]]); });
+    const vnG1 = vnTable(0, GW * 0.2, 0, GH * 0.2), vnG2 = vnTable(0, GW * 0.55, 0, GH * 0.55);
+    // distance signée à la côte, accélérée : segments rangés par cases (distance plafonnée à SDMAX, suffisant pour le dégradé de la mer),
+    // et intérieur/extérieur calculé une fois par rangée (mêmes croisements que sdAt)
+    const SDMAX = 420, SB = 210, segB = new Map(), NS = SPs.length;
+    for (let i = 0, j = NS - 1; i < NS; j = i++) { const a = SPs[i], b = SPs[j], x0 = Math.floor((Math.min(a[0], b[0]) - SDMAX) / SB), x1 = Math.floor((Math.max(a[0], b[0]) + SDMAX) / SB), y0 = Math.floor((Math.min(a[1], b[1]) - SDMAX) / SB), y1 = Math.floor((Math.max(a[1], b[1]) + SDMAX) / SB); for (let bx = x0; bx <= x1; bx++) for (let by = y0; by <= y1; by++) { const k = bx + ',' + by; let l = segB.get(k); if (!l) { l = []; segB.set(k, l); } l.push(i); } }
+    const sdRow = (y) => { const xs = []; for (let i = 0, j = NS - 1; i < NS; j = i++) { const a = SPs[i], b = SPs[j]; if ((a[1] > y) !== (b[1] > y)) xs.push((b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]); } return xs; };
+    const sdFast = (x, y, xs) => { let c = 0; for (let k = 0; k < xs.length; k++) if (x < xs[k]) c++; let md = SDMAX; const l = segB.get(Math.floor(x / SB) + ',' + Math.floor(y / SB));
+      if (l) for (let q = 0; q < l.length; q++) { const i = l[q], a = SPs[i], b = SPs[(i - 1 + NS) % NS], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))), ex = x - a[0] - t * dx, ey = y - a[1] - t * dy, d2 = ex * ex + ey * ey; if (d2 < md * md) md = Math.sqrt(d2); }
+      return c & 1 ? md : -md; };
+    for (let gy = 0; gy < GH; gy++) { const rowX = sdRow(gy * CS + OY); for (let gx = 0; gx < GW; gx++) {
+      const x = gx * CS + OX, y = gy * CS + OY, sd = sdFast(x, y, rowX); SDg[gy * GW + gx] = sd;
+      if (sd > 0) { Hg[gy * GW + gx] = 0; continue; }
+      let s = 0, w = 0; for (let k = 0; k < hp.length; k++) { const q = hp[k], dx = x - q[0], dy = y - q[1], d2 = dx * dx + dy * dy, r3 = 3 * q[3]; if (d2 > r3 * r3) continue; const e = Math.exp(-d2 / (2 * q[3] * q[3])); s += e * q[2]; w += e; }
+      let h = s / (w + 0.12); const f = Math.min(1, h / 60); h += ((vnG1(gx * 0.2, gy * 0.2) - 0.5) * 14 + (vnG2(gx * 0.55, gy * 0.55) - 0.5) * 5) * f; Hg[gy * GW + gx] = h * smo(0, 30, -sd);
+    } }
+    const bil = (A, x, y) => { const gx = Math.min(GW - 1.001, Math.max(0, (x - OX) / CS)), gy = Math.min(GH - 1.001, Math.max(0, (y - OY) / CS)), x0 = gx | 0, y0 = gy | 0, fx = gx - x0, fy = gy - y0, i = y0 * GW + x0; return (A[i] * (1 - fx) + A[i + 1] * fx) * (1 - fy) + (A[i + GW] * (1 - fx) + A[i + GW + 1] * fx) * fy; };
+    const Hs = (x, y) => bil(Hg, x, y), SDs = (x, y) => bil(SDg, x, y);
+    const slopeAt = (x, y) => Math.hypot(Hs(x + 8, y) - Hs(x - 8, y), Hs(x, y + 8) - Hs(x, y - 8)) / 16;
+    const landU = (x, y) => vn(x * 0.0016, y * 0.0016) * 0.65 + vn(x * 0.005 + 7, y * 0.005) * 0.35;
+    const ZN = [[1030,452,38,.35],[1120,436,30,.3],[1240,300,34,.5],[1215,215,26,.2],[1070,95,36,.1],[960,380,13,.4]].map((z) => { const p = P(z[0], z[1]); return [p[0], p[1], z[2] * S, z[3]]; });
+    const inZone = (x, y, k) => ZN.some((z) => Math.hypot(x - z[0], y - z[1]) < z[2] * (k || 1.05));
+
+    // image du terrain (1 pixel = 2,5 unités)
+    const IW = 1280, PXU = 3200 / IW, terrain = document.createElement('canvas'); terrain.width = IW; terrain.height = IW;
+    { const c2 = terrain.getContext('2d'), im = c2.createImageData(IW, IW), D = im.data, L = [-0.55, -0.6, 0.58], ln = Math.hypot(L[0], L[1], L[2]), flat = L[2] / ln, K = 3;
+      const FOR = [88,116,66], DRY = [170,166,104], TER = [188,121,79], VIN = [126,160,78], VIN2 = [172,180,104], ROCK = [162,153,132], URB = [214,205,186], PEB = [234,228,214], SHA = [96,196,184], DEP = [22,90,150];
+      const HP = new Float32Array(IW * IW), SDP = new Float32Array(IW * IW);
+      for (let py = 0; py < IW; py++) for (let px = 0; px < IW; px++) { const x = px * PXU + OX, y = py * PXU + OY; HP[py * IW + px] = Hs(x, y); SDP[py * IW + px] = SDs(x, y); }
+      const hA = (px, py) => HP[(py < 0 ? 0 : py >= IW ? IW - 1 : py) * IW + (px < 0 ? 0 : px >= IW ? IW - 1 : px)];
+      const xMin = OX, xMax = OX + 3200, yMin = OY, yMax = OY + 3200;
+      const nS1 = vnTable(xMin * 0.04, xMax * 0.04, yMin * 0.04, yMax * 0.04), nS2 = vnTable(xMin * 0.14, xMax * 0.14, yMin * 0.14, yMax * 0.14);
+      const nP1 = vnTable(0, IW * 0.3, 0, IW * 0.3), nP2 = vnTable(0, IW, 0, IW);
+      const nU1 = vnTable(xMin * 0.0016, xMax * 0.0016, yMin * 0.0016, yMax * 0.0016), nU2 = vnTable(xMin * 0.005 + 7, xMax * 0.005 + 7, yMin * 0.005, yMax * 0.005);
+      let c0 = 0, c1 = 0, c2v = 0;
+      const set = (a) => { c0 = a[0]; c1 = a[1]; c2v = a[2]; };
+      const mix = (b0, b1, b2, t) => { c0 += (b0 - c0) * t; c1 += (b1 - c1) * t; c2v += (b2 - c2v) * t; };
+      for (let py = 0; py < IW; py++) for (let px = 0; px < IW; px++) {
+        const x = px * PXU + OX, y = py * PXU + OY, sd = SDP[py * IW + px], o = (py * IW + px) * 4;
+        if (sd > 0) {
+          const n = nS1(x * 0.04, y * 0.04) * 0.5 + nS2(x * 0.14, y * 0.14) * 0.3; set(SHA); mix(DEP[0], DEP[1], DEP[2], smo(0, 300, sd));
+          const k = 0.9 + n * 0.2; c0 *= k; c1 *= k; c2v *= k;
+          if (sd < 14) mix(238, 247, 242, (1 - sd / 14) * 0.75);
+        } else {
+          const h = HP[py * IW + px], dx = (hA(px + 3, py) - hA(px - 3, py)) / (6 * PXU), dy = (hA(px, py + 3) - hA(px, py - 3)) / (6 * PXU), nx = -dx * K, ny = -dy * K, nl = Math.sqrt(nx * nx + ny * ny + 1), sh = ((nx * L[0] + ny * L[1] + L[2]) / (nl * ln)) / flat, sl = Math.sqrt(dx * dx + dy * dy), rk = smo(0.22, 0.7, sl), hf = Math.min(1, h / 260), nz = nP1(px * 0.3, py * 0.3) * 0.6 + nP2(px, py) * 0.4, u = nU1(x * 0.0016, y * 0.0016) * 0.65 + nU2(x * 0.005 + 7, y * 0.005) * 0.35;
+          let uw = 0; for (let zi = 0; zi < ZN.length; zi++) { const z = ZN[zi], ddx = x - z[0], ddy = y - z[1], d2 = ddx * ddx + ddy * ddy; if (d2 < z[2] * z[2]) uw = Math.max(uw, smo(1, 0.7, Math.sqrt(d2) / z[2])); }
+          const st = 0.5 + 0.5 * Math.sin((x * 0.94 + y * 0.34) * 0.62);
+          set(FOR); mix(DRY[0], DRY[1], DRY[2], smo(0.38, 0.42, u));
+          const tk = 0.95 + 0.1 * st; mix(TER[0] * tk, TER[1] * tk, TER[2] * tk, smo(0.48, 0.52, u));
+          mix(VIN[0] + (VIN2[0] - VIN[0]) * st, VIN[1] + (VIN2[1] - VIN[1]) * st, VIN[2] + (VIN2[2] - VIN[2]) * st, smo(0.6, 0.64, u));
+          const nk = 0.9 + nz * 0.2; c0 *= nk; c1 *= nk; c2v *= nk;
+          const mxr = Math.min(1, rk * 0.95 + hf * 0.3) * (1 - uw), band = rk > 0.15 ? 0.08 * Math.sin(h * 0.6 + nz * 6) : 0, rkk = 0.84 + nz * 0.3 + band;
+          mix(ROCK[0] * rkk, ROCK[1] * rkk, ROCK[2] * rkk, mxr);
+          const uk = 0.94 + nz * 0.1; mix(URB[0] * uk, URB[1] * uk, URB[2] * uk, uw * 0.9);
+          if (sd > -18) mix(PEB[0], PEB[1], PEB[2], smo(-18, -5, sd));
+          if (sd <= -6) { const m = Math.max(0.35, Math.min(1.55, sh)); c0 *= m; c1 *= m; c2v *= m; }
+        }
+        D[o] = Math.min(255, c0); D[o + 1] = Math.min(255, c1); D[o + 2] = Math.min(255, c2v); D[o + 3] = 255;
+      }
+      c2.putImageData(im, 0, 0); }
+
+    // pins (rangés par cases), oliviers, maisons, palmiers
+    const trees = [];
+    for (let k = 0, cnt = 0; k < 40000 && cnt < 3600; k++) { const b = R[(rnd() * N) | 0], a = rnd() * 6.283, d = 22 + rnd() * 420, x = b[0] + Math.cos(a) * d, y = b[1] + Math.sin(a) * d, r = (6 + rnd() * 3.5) * 1.25; if (x < OX || y < OY || x > OX + 3200 || y > OY + 3200 || SDs(x, y) > -22 || inZone(x, y) || nearRoad(x, y, r + 16)) continue; const u = landU(x, y); if (rnd() > (u < 0.42 ? 1 : 0.18)) continue; if (slopeAt(x, y) > 0.5 || (Hs(x, y) > 230 && rnd() < 0.5)) continue; trees.push({ x, y, r, pine: true }); cnt++; }
+    let olS = '', oliv = '', olivH = '';
+    for (let k = 0, cnt = 0; k < 40000 && cnt < 1900; k++) { const b = R[(rnd() * N) | 0], a = rnd() * 6.283, d = 30 + rnd() * 380; const x = Math.round((b[0] + Math.cos(a) * d) / 20) * 20 + (rnd() - 0.5) * 3, y = Math.round((b[1] + Math.sin(a) * d) / 20) * 20 + (rnd() - 0.5) * 3; const u = landU(x, y); if (u < 0.52 || u > 0.61 || SDs(x, y) > -24 || inZone(x, y, 1.1) || nearRoad(x, y, 24) || slopeAt(x, y) > 0.25) continue; olS += circ(x + 2, y + 3, 5.2); oliv += circ(x, y, 5); olivH += circ(x - 1.3, y - 1.6, 2.8); cnt++; }
+    let hSh = '', hWl = '', hRi = ''; const hRs = ['', '', '', '']; const occ = new Set(), palmD = []; let hc = 0;
+    const addH = (x, y, w, h, an) => { const c = Math.cos(an), s = Math.sin(an), q = (dx, dy, ox, oy) => [x + dx * c - dy * s + ox, y + dx * s + dy * c + oy], cs = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]; hSh += poly(cs.map((p) => q(p[0], p[1], 3, 4)), true); hWl += poly(cs.map((p) => q(p[0], p[1], 0, 3)), true); hRs[(rnd() * 4) | 0] += poly(cs.map((p) => q(p[0], p[1], 0, 0)), true); hRi += poly([q(-w / 2, 0, 0, 0), q(w / 2, 0, 0, 0)], false); hc++; };
+    ZN.forEach((z, zi) => { const [zx, zy, zr, za] = z, c = Math.cos(za), s = Math.sin(za); for (let k = 0; k < 5000; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * zr * (0.85 + 0.3 * vn(a * 2, zi)), px = Math.cos(a) * d, py = Math.sin(a) * d, ux = Math.round((px * c + py * s) / 26) * 26, vy = Math.round((-px * s + py * c) / 24) * 24, key = zi * 1e8 + ux * 1e4 + vy; if (occ.has(key)) continue; const x = zx + ux * c - vy * s + (rnd() - 0.5) * 3, y = zy + ux * s + vy * c + (rnd() - 0.5) * 3; if (Math.hypot(x - zx, y - zy) > zr || SDs(x, y) > -30 || nearRoad(x, y, 26) || slopeAt(x, y) > 0.4) continue; occ.add(key); addH(x, y, 15 + rnd() * 8, 12 + rnd() * 6, za + (rnd() - 0.5) * 0.06); if (rnd() < 0.3) palmD.push([x + (rnd() < 0.5 ? -1 : 1) * (13 + rnd() * 3), y + 10 + rnd() * 4]); } });
+    for (let k = 0; k < 4000 && hc < 520; k++) { const b = R[(rnd() * N) | 0], a = rnd() * 6.283, d = 45 + rnd() * 230, x = b[0] + Math.cos(a) * d, y = b[1] + Math.sin(a) * d, u = landU(x, y); if (SDs(x, y) > -30 || inZone(x, y, 1.15) || nearRoad(x, y, 30) || u < 0.42 || slopeAt(x, y) > 0.3 || rnd() < 0.5) continue; addH(x, y, 13 + rnd() * 6, 11 + rnd() * 5, rnd() * 0.5 - 0.2); if (rnd() < 0.6) palmD.push([x + 14, y + 10]); }
+    let pfr = '', pfl = '', pst = '', ptr = '';
+    palmD.forEach(([x, y]) => { pst += circ(x + 3, y + 4, 9); ptr += circ(x, y, 2.3); const a0 = rnd() * 6; for (let k = 0; k < 9; k++) { const a = a0 + k * 0.698, Lf = 9 + (k % 2) * 2.5; pfr += 'M' + r1(x) + ' ' + r1(y) + 'L' + r1(x + Math.cos(a) * Lf) + ' ' + r1(y + Math.sin(a) * Lf); pfl += 'M' + r1(x) + ' ' + r1(y) + 'L' + r1(x + Math.cos(a) * Lf * 0.7) + ' ' + r1(y + Math.sin(a) * Lf * 0.7); } });
+    // trottoirs en brique dans les villages, bornes en béton dans les montées
+    const urbF = R.map((p) => inZone(p[0], p[1], 0.95)); let walks = '';
+    for (let i = 0; i < N; i++) if (urbF[i] && !urbF[(i - 1 + N) % N]) { let j = i; while (urbF[(j + 1) % N] && j < i + N) j++; const sq = []; for (let k = i - 2; k <= j + 2; k++) sq.push(R[(k + N) % N]); walks += poly(sq, false); }
+    let bol = '', bolS = '';
+    for (let i = 4; i < N - 4; i += 7) { const m = Mpt[i]; if (urbF[i] || Math.abs(grad(m)) < 3.5 || SDs(R[i][0], R[i][1]) > -60) continue; const a = R[i - 1], b = R[i + 1], an = Math.atan2(b[1] - a[1], b[0] - a[0]), x = R[i][0] - Math.sin(an) * 12.5, y = R[i][1] + Math.cos(an) * 12.5; bol += poly([[x - 2.8, y - 2.8], [x + 2.8, y - 2.8], [x + 2.8, y + 2.8], [x - 2.8, y + 2.8]], true); bolS += poly([[x, y], [x + 5, y + 1.5], [x + 5, y + 6.5], [x, y + 5]], true); }
+    const Pp = {
+      road: new Path2D(poly(R, true)), olS: new Path2D(olS), oliv: new Path2D(oliv), olivH: new Path2D(olivH),
+      hSh: new Path2D(hSh), hWl: new Path2D(hWl), hRi: new Path2D(hRi), hRs: hRs.map((d) => new Path2D(d || 'M0 0')),
+      pst: new Path2D(pst), pfr: new Path2D(pfr), pfl: new Path2D(pfl), ptr: new Path2D(ptr),
+      walks: new Path2D(walks || 'M0 0'), bol: new Path2D(bol || 'M0 0'), bolS: new Path2D(bolS || 'M0 0'),
+    };
+    { const p = posAt(0), tx = Math.cos(p.ang), ty = Math.sin(p.ang), nx = -ty, ny = tx, Q = (u, v) => [p.x + tx * u + nx * v, p.y + ty * u + ny * v]; let wd = '', bd = '';
+      for (let c = 0; c < 2; c++) for (let j = 0; j < 8; j++) { const q = poly([Q(-4 + c * 4, -8 + j * 2), Q(c * 4, -8 + j * 2), Q(c * 4, -6 + j * 2), Q(-4 + c * 4, -6 + j * 2)], true); if ((c + j) % 2) wd += q; else bd += q; }
+      Pp.checkW = new Path2D(wd); Pp.checkB = new Path2D(bd); }
+    // vue de la minicarte (comme la maquette : marge, puis léger zoom)
+    const xs = R.map((p) => p[0]), ys = R.map((p) => p[1]), bx0 = Math.min(...xs) - 220, by0 = Math.min(...ys) - 200, bw = Math.max(...xs) + 220 - bx0, bh = Math.max(...ys) + 260 - by0, zm = 1.1;
+    const vb = { x: bx0 + (bw - bw / zm) / 2, y: by0 + (bh - bh / zm) / 2, w: bw / zm, h: bh / zm };
+
+    const strokeP = (ctx, p, col, w, o) => { o = o || {}; ctx.globalAlpha = o.a == null ? 1 : o.a; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = o.cap || 'round'; ctx.lineJoin = 'round'; ctx.setLineDash(o.dash || []); ctx.stroke(p); ctx.globalAlpha = 1; ctx.setLineDash([]); };
+    const fillP = (ctx, p, col, a) => { ctx.globalAlpha = a == null ? 1 : a; ctx.fillStyle = col; ctx.fill(p); ctx.globalAlpha = 1; };
+    function houses(ctx) {
+      fillP(ctx, Pp.hSh, '#2a2418', 0.28); fillP(ctx, Pp.hWl, '#f5f0e4'); strokeP(ctx, Pp.hWl, '#cfc6b2', 0.5);
+      ['#c1603c', '#cf7248', '#b45532', '#da8650'].forEach((c, i) => { fillP(ctx, Pp.hRs[i], c); strokeP(ctx, Pp.hRs[i], '#f2ead8', 0.7); });
+      strokeP(ctx, Pp.hRi, '#8a3f24', 0.9, { cap: 'butt' });
+    }
+    function drawBase(ctx, bounds, Wd) {
+      ctx.fillStyle = '#c9b98a'; ctx.fillRect(-3000, -3000, 9000, 9000);
+      ctx.imageSmoothingEnabled = true; ctx.drawImage(terrain, OX, OY, 3200, 3200);
+      const cells = []; const c0 = Math.floor((bounds.x0 - 20) / Wd.CELL), c1 = Math.floor((bounds.x1 + 20) / Wd.CELL), rr0 = Math.floor((bounds.y0 - 20) / Wd.CELL), rr1 = Math.floor((bounds.y1 + 20) / Wd.CELL);
+      for (let cx = c0; cx <= c1; cx++) for (let cy = rr0; cy <= rr1; cy++) { const c = Wd.treeCells.get(cx + ',' + cy); if (c) cells.push(c); }
+      cells.forEach((c) => fillP(ctx, c.shadow, '#14230f', 0.3)); fillP(ctx, Pp.olS, '#14230f', 0.3);
+      fillP(ctx, Pp.oliv, '#8d9b63'); fillP(ctx, Pp.olivH, '#b8c48b');
+      cells.forEach((c) => fillP(ctx, c.pine, '#2f5b2e')); cells.forEach((c) => fillP(ctx, c.pineHi, '#4e7f3a'));
+      houses(ctx);
+      fillP(ctx, Pp.pst, '#1b2a12', 0.25); strokeP(ctx, Pp.pfr, '#3d7a35', 3); strokeP(ctx, Pp.pfl, '#8fb84a', 1.5); fillP(ctx, Pp.ptr, '#54402a');
+      strokeP(ctx, Pp.walks, '#a9a396', 35); strokeP(ctx, Pp.walks, '#c98a6c', 31);
+      ctx.save(); ctx.translate(2.5, 4.5); strokeP(ctx, Pp.road, '#10200f', 19, { a: 0.28 }); ctx.restore();
+      strokeP(ctx, Pp.road, '#f4f1e8', 19); strokeP(ctx, Pp.road, '#585b61', 16);
+      strokeP(ctx, Pp.road, '#f1eee6', 1.4, { a: 0.92, cap: 'butt', dash: [8, 7] });
+      fillP(ctx, Pp.bolS, '#10200f', 0.3); fillP(ctx, Pp.bol, '#d6caa6'); strokeP(ctx, Pp.bol, '#9d9170', 0.7);
+      fillP(ctx, Pp.checkW, '#ffffff'); fillP(ctx, Pp.checkB, '#14171c');
+    }
+    function archLabel(ctx, x, y, txt, col) {
+      ctx.font = '700 13px "Barlow Condensed", "Arial Narrow", sans-serif'; const w = ctx.measureText(txt).width + 22;
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 48, w, 23, 6); else ctx.rect(x - w / 2, y - 48, w, 23);
+      ctx.fillStyle = '#14171c'; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = col; ctx.stroke();
+      ctx.font = '700 13px "Barlow Condensed", "Arial Narrow", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(txt, x, y - 36.5);
+      ctx.beginPath(); ctx.moveTo(x, y - 26); ctx.lineTo(x, y - 18); ctx.lineWidth = 1.2; ctx.strokeStyle = '#fff'; ctx.stroke();
+    }
+    function drawOverlay(ctx) {
+      { const p = posAt(mPeak), txt = 'POINT CULMINANT · ' + Math.round(aPeak) + ' M · KM ' + (mPeak / 1000).toFixed(1).replace('.', ',');
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang);
+        ctx.globalAlpha = 0.3; ctx.fillStyle = '#10200f'; ctx.fillRect(2.5, -7, 7, 28); ctx.globalAlpha = 1;
+        ctx.fillStyle = '#14171c'; ctx.beginPath(); ctx.arc(0, -14, 3.2, 0, Math.PI * 2); ctx.arc(0, 14, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e0524a'; ctx.fillRect(-2.5, -13, 5, 26); ctx.lineWidth = 0.8; ctx.strokeStyle = '#fff'; ctx.strokeRect(-2.5, -13, 5, 26);
+        ctx.restore(); archLabel(ctx, p.x, p.y, txt, '#e0524a'); }
+      { const p = posAt(0);
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang);
+        ctx.globalAlpha = 0.3; ctx.fillStyle = '#10200f'; ctx.fillRect(2.5, -7, 7, 28); ctx.globalAlpha = 1;
+        ctx.fillStyle = '#14171c'; ctx.beginPath(); ctx.arc(0, -15, 3.4, 0, Math.PI * 2); ctx.arc(0, 15, 3.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(-3.5, -14, 7, 28); ctx.lineWidth = 0.8; ctx.strokeStyle = '#fff'; ctx.strokeRect(-3.5, -14, 7, 28);
+        for (let i = 0; i < 2; i++) for (let j = 0; j < 9; j++) { ctx.fillStyle = (i + j) % 2 ? '#14171c' : '#fff'; ctx.fillRect(-3 + i * 3, -13 + j * 3, 3, Math.min(3, 13 - (-13 + j * 3))); }
+        ctx.restore(); archLabel(ctx, p.x, p.y, 'DÉPART · ARRIVÉE', '#fff'); }
+    }
+    function drawMiniCalpe(ctx) {
+      ctx.fillStyle = '#c9b98a'; ctx.fillRect(-3000, -3000, 9000, 9000);
+      ctx.drawImage(terrain, OX, OY, 3200, 3200);
+      houses(ctx);
+      strokeP(ctx, Pp.road, '#ffffff', 36); strokeP(ctx, Pp.road, '#2b2f36', 24);
+    }
+    const section = (d) => { const m = ((d % LEN) + LEN) % LEN, g = grad(m), gs = (alt(m + 300) - alt(m - 300)) / 6, nf = (v) => v.toFixed(1).replace('.', ',');
+      if (gs > 2.2) return ['MONTÉE · ' + nf(Math.abs(g)) + ' %', '#ff9f1c'];
+      if (gs < -2.2) return ['DESCENTE · ' + nf(Math.abs(g)) + ' %', '#5aa9e6'];
+      return ['ROULANT · ' + (g >= 0 ? '+' : '−') + nf(Math.abs(g)) + ' %', '#3ddc84']; };
+
+    return {
+      L: {}, trees, posAt, mpu: LEN / cum[N], lap: LEN, vb,
+      elev: (f) => alt(f * LEN), altM: alt, gradeM: grad,
+      drawBase, drawOverlay, drawMini: drawMiniCalpe, section,
+      markers: [[mPeak, '#e0524a']], elevMarkers: [[mPeak, '#e0524a', 'Sommet ' + Math.round(aPeak) + ' m']],
+    };
+  }
+
   // ---------------------------------------------------------------- parcours disponibles
   const COURSES = {
     valdespins: {
@@ -657,6 +855,13 @@
       bg: [-1000, -1000, 5000, 4600], vb: { x: -40, y: 100, w: 2140, h: 1900 }, labels: [],
       kms: [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17], markers: [[4000, '#ff9f1c'], [12500, '#e0524a']],
       elevStyle: { min: 250, max: 650, ticks: [300, 400, 500, 600], grade: true, step: 2, markers: [[4000, '#ff9f1c', 'Début montée'], [12500, '#e0524a', 'Sommet']] },
+    },
+    calpe: {
+      id: 'calpe', name: 'Boucle de Calpe', km: 31, lap: 31000, build: buildCalpe,
+      bg: [-3000, -3000, 9000, 9000], vb: { x: 0, y: 0, w: 3200, h: 3200 },
+      labels: [['CALPE', 950, 2250], ['BENISSA', 1150, 260], ['MORAIRA', 1990, 1210]],
+      kms: [5, 10, 15, 20, 25, 30],
+      elevStyle: { min: 0, max: 300, ticks: [100, 200, 300], grade: true, step: 5 },
     },
   };
   const vbOf = (id) => world(id).vb || getCourse(id).vb;
@@ -950,7 +1155,7 @@
     const lbl = (txt, wx, wy) => { const x = wx * this.s + this.ox, y = wy * this.s + this.oy; g.font = '700 12px "Barlow Condensed", "Arial Narrow", sans-serif'; const w = g.measureText(txt).width + 14; g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); if (g.roundRect) g.roundRect(x - w / 2, y - 9, w, 18, 5); else g.rect(x - w / 2, y - 9, w, 18); g.fill(); g.fillStyle = '#1b2430'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x, y + 1); };
     C.labels.forEach((l) => lbl(l[0], l[1], l[2]));
     C.kms.forEach((n) => { const p = W.posAt(n * 1000); const x = p.x * this.s + this.ox, y = p.y * this.s + this.oy; g.beginPath(); g.arc(x, y, 8, 0, Math.PI * 2); g.fillStyle = '#14171c'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = '700 11px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), x, y + 0.5); });
-    (C.markers || []).forEach(([m, col]) => { const p = W.posAt(m); const x = p.x * this.s + this.ox, y = p.y * this.s + this.oy; g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fillStyle = col; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); });
+    (W.markers || C.markers || []).forEach(([m, col]) => { const p = W.posAt(m); const x = p.x * this.s + this.ox, y = p.y * this.s + this.oy; g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fillStyle = col; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); });
     const sp = W.start; const sx = sp.x * this.s + this.ox, sy = sp.y * this.s + this.oy;
     for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#fff' : '#14171c'; g.fillRect(sx - 8 + i * 8, sy - 8 + j * 8, 8, 8); }
     g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(sx - 8, sy - 8, 16, 16);
@@ -1014,7 +1219,7 @@
       const gc = (gr) => (gr < -0.5 ? (gr > -5 ? '#5aa9e6' : gr > -10 ? '#3a7bd5' : '#2b4fa8') : gr <= 3 ? '#2e8b2e' : gr <= 5 ? '#3ddc4a' : gr <= 7 ? '#ffee33' : gr <= 9 ? '#ff9f1c' : gr <= 11 ? '#e0501c' : '#8b0f1e');
       const n = 180, cw = (X1 - X0) / n;
       for (let c = 0; c < n; c++) { const m = (c + 0.5) * lap / n, a = W.altM(m); g.fillStyle = gc(W.gradeM(m)); g.fillRect(X0 + c * cw, Y(a), cw + 0.4, YB - Y(a)); }
-      (st.markers || []).forEach(([m, col, txt]) => { const x = X(m / lap); g.strokeStyle = col; g.lineWidth = 1.4; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, Y(W.altM(m)) - 3); g.lineTo(x, YT); g.stroke(); g.setLineDash([]); g.fillStyle = col; g.font = '700 10.5px Barlow, sans-serif'; g.textAlign = m > lap / 2 ? 'right' : 'left'; g.textBaseline = 'top'; g.fillText(txt, m > lap / 2 ? x - 4 : x + 4, YT); });
+      (W.elevMarkers || st.markers || []).forEach(([m, col, txt]) => { const x = X(m / lap); g.strokeStyle = col; g.lineWidth = 1.4; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, Y(W.altM(m)) - 3); g.lineTo(x, YT); g.stroke(); g.setLineDash([]); g.fillStyle = col; g.font = '700 10.5px Barlow, sans-serif'; g.textAlign = m > lap / 2 ? 'right' : 'left'; g.textBaseline = 'top'; g.fillText(txt, m > lap / 2 ? x - 4 : x + 4, YT); });
       g.font = '500 10.5px Barlow, system-ui, sans-serif';
     } else {
       g.save(); g.beginPath(); g.rect(cx, 0, w, h); g.clip(); g.fillStyle = '#2c4d78'; g.fill(area); g.restore();

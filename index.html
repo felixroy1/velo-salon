@@ -219,7 +219,7 @@
   // ---------- Meilleurs temps par parcours
   let recCourse = 'valdespins', recUnsub = null;
   const hms = (t) => { t = Math.round(t); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s2 = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s2).padStart(2, '0'); };
-  document.getElementById('recTabs').innerHTML = Course.list().map((c) => `<button data-c="${c.id}" aria-pressed="${c.id === recCourse}">${esc(c.name.replace(/^Boucle (du )?/, ''))} · ${c.km} km</button>`).join('');
+  document.getElementById('recTabs').innerHTML = Course.list().map((c) => `<button data-c="${c.id}" aria-pressed="${c.id === recCourse}">${esc(c.name.replace(/^Boucle (du |de )?/, ''))} · ${c.km} km</button>`).join('');
   function showRecords(v) {
     const C = Course.get(recCourse); const el = document.getElementById('recRanks');
     const list = Object.entries(v || {}).map(([k, x]) => Object.assign({ k }, x)).filter((x) => x.time > 0).sort((a, b) => a.time - b.time);
