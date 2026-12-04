@@ -64,9 +64,16 @@
 .perso iframe { display: block; width: 100%; height: max(640px, calc(100vh - 200px)); border: 1px solid var(--line); border-radius: 16px; background: var(--bg); }
 /* séance perso affichée : on masque les vues du groupe */
 .app.perso-on #mainSec, .app.perso-on #profileSec, .app.perso-on #emptyState, .app.perso-on #courseSec { display: none !important; }
+.setbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.setbar .label.sep { margin-left: 10px; }
+.setbar .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.setbar .seg button { border: none; border-radius: 0; padding: 9px 16px; }
+.setbar .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.setbar .modeseg button:disabled { opacity: .55; cursor: not-allowed; }
 .roombar .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .roombar .seg button { border: none; border-radius: 0; padding: 10px 16px; }
 .roombar .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.c-mode { font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: 13px; color: #9fd0ff; }
 .seg-dark { display: inline-flex; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; overflow: hidden; }
 .seg-dark button { border: none; border-radius: 0; padding: 6px 12px; background: #1b2430; color: #f2f5f8; font-size: 14px; }
 .seg-dark button[aria-pressed="true"] { background: #4f86d9; color: #0c1628; }
@@ -117,12 +124,19 @@
     <span class="chip" id="ridersChip">Connexion…</span>
     <span class="sp"></span>
     <button id="inviteBtn" disabled>Inviter les athlètes</button>
-    <label class="label" for="mapSel" style="margin-left:4px">Parcours</label>
-    <select id="mapSel" class="mapsel" title="Choisir le parcours de la vue Course (verrouillé pendant la séance)"></select>
-    <div class="seg" role="group" aria-label="Vue">
-      <button id="vSeance" aria-pressed="true">Séance</button><button id="vCourse" aria-pressed="false">Course</button>
-    </div>
     <a class="btn" id="boardLink" href="tableau.html" target="_blank" rel="noopener">Tableau des watts ↗</a>
+  </div>
+
+  <div class="setbar">
+    <label class="label" for="mapSel">Parcours</label>
+    <select id="mapSel" class="mapsel" title="Choisir le parcours de la vue Course (verrouillé pendant la séance)"></select>
+    <span class="label sep">Mode</span>
+    <div class="seg modeseg" role="group" aria-label="Mode de la course (verrouillé pendant la séance)"><button id="mRace" aria-pressed="true" title="Course : chacun avance selon ses propres watts">Course</button><button id="mGroup" aria-pressed="false" title="Groupe : tout le monde roule ensemble, vitesse selon les watts moyens du groupe">Groupe</button></div>
+    <span class="label sep">Vue</span>
+    <div class="seg" role="group" aria-label="Vue">
+      <button id="vSeance" aria-pressed="true" title="Graphique de la séance">Séance</button><button id="vCourse" aria-pressed="false" title="Carte du parcours">Carte</button>
+    </div>
+    <span class="hint" id="setHint">Course : chacun avance selon ses watts · Groupe : tout le monde ensemble, vitesse selon les watts moyens.</span>
   </div>
 
   <div class="persobar">
@@ -176,8 +190,7 @@
       <div class="c-chip glass"><img src="logo-couleur.png" alt="Triathlon Université de Montréal"><div><b id="cName">BOUCLE VAL-DES-PINS</b><span><i class="live-dot"></i><span id="cOnline">0 coureur en ligne</span> · <span id="cKm">5,0 km</span></span></div></div>
       <div class="c-sec glass center" id="cSec" hidden></div>
       <div class="c-follow glass">
-        <span>Mode</span>
-        <div class="seg seg-dark" role="group" aria-label="Mode de la course"><button id="mRace" aria-pressed="true" title="Chacun avance selon sa vitesse">Course</button><button id="mGroup" aria-pressed="false" title="Tout le monde roule ensemble">Groupe</button></div>
+        <span class="c-mode" id="cModeTag">Mode Course</span>
         <label for="cFollow">Caméra</label><select id="cFollow"><option value="">Tête de course</option></select>
       </div>
       <div class="c-hud">
@@ -306,8 +319,9 @@
   $('vSeance').addEventListener('click', () => setView('seance'));
   $('vCourse').addEventListener('click', () => setView('course'));
   $('cFollow').addEventListener('change', (e) => { follow = e.target.value; });
-  function syncRaceMode() { $('mRace').setAttribute('aria-pressed', String(raceMode === 'race')); $('mGroup').setAttribute('aria-pressed', String(raceMode === 'group')); }
+  function syncRaceMode() { $('mRace').setAttribute('aria-pressed', String(raceMode === 'race')); $('mGroup').setAttribute('aria-pressed', String(raceMode === 'group')); $('cModeTag').textContent = raceMode === 'group' ? 'Mode Groupe' : 'Mode Course'; }
   function setRaceMode(m) {
+    if (!(sess.state === 'idle' || sess.state === 'done')) return; // pas de changement de mode en pleine séance
     if (m === 'group' && raceMode !== 'group') { grp.d = meanRiderDist(); grp.session = sess.startAt; } // le peloton part de la position moyenne
     raceMode = m; store.set('raceMode', m); syncRaceMode(); if (online && room) Net.update(sessPath(), { mode: m }).catch(() => {});
   }
@@ -480,6 +494,8 @@
     $('resetBtn').disabled = sess.state === 'idle';
     $('skipBtn').disabled = !canSkip();
     $('mapSel').disabled = !(sess.state === 'idle' || sess.state === 'done'); // pas de changement de parcours en pleine séance
+    $('mRace').disabled = $('mGroup').disabled = $('mapSel').disabled; // ni de mode
+    $('setHint').textContent = $('mapSel').disabled ? 'Parcours et mode verrouillés pendant la séance · la vue se change quand tu veux.' : 'Course : chacun avance selon ses watts · Groupe : tout le monde ensemble, vitesse selon les watts moyens.';
     const lock = !canChange(); $('importBtn').style.opacity = lock ? 0.45 : 1; $('file').disabled = lock;
     $('stateTag').hidden = sess.state !== 'paused';
   }
