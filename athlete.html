@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261204">
+<link rel="stylesheet" href="style.css?v=20261204b">
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
@@ -327,12 +327,12 @@ form { display: grid; gap: 14px; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261204"></script>
-<script src="ui.js?v=20261204"></script>
-<script src="net.js?v=20261204"></script>
-<script src="tips.js?v=20261204"></script>
-<script src="ble.js?v=20261204"></script>
-<script src="map.js?v=20261204"></script>
+<script src="config.js?v=20261204b"></script>
+<script src="ui.js?v=20261204b"></script>
+<script src="net.js?v=20261204b"></script>
+<script src="tips.js?v=20261204b"></script>
+<script src="ble.js?v=20261204b"></script>
+<script src="map.js?v=20261204b"></script>
 <script>
 (function () {
   'use strict';
@@ -379,7 +379,7 @@ form { display: grid; gap: 14px; }
     shownCourse = id; const C = Course.get(id);
     courseView.setCourse(id); miniMap.setCourse(id);
     const vb = Course.vbOf(id); $('cMiniBox').style.aspectRatio = `${vb.w} / ${vb.h}`;
-    $('cName').textContent = C.name.toUpperCase(); $('cKm').textContent = `${nf(C.km, 1)} km`; $('cMiniTag').textContent = `BOUCLE · ${nf(C.km, 1)} KM`;
+    $('cName').textContent = C.name.toUpperCase(); $('cKm').textContent = `${Course.kmText(C.km)} km`; $('cMiniTag').textContent = `${C.name.startsWith('Circuit') ? 'CIRCUIT' : 'BOUCLE'} · ${Course.kmText(C.km)} KM`;
     $('cElevBox').hidden = !Course.world(id).elev;
   }
   let avgSum = 0, avgTime = 0; // watts moyens de la séance (pendant qu'elle roule)

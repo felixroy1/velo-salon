@@ -836,6 +836,142 @@
     };
   }
 
+  // Circuit Gilles-Villeneuve (4,36 km) : île entourée d'eau, parc boisé, quasi plat
+  function buildGV() {
+    const LEN = 4361, r1 = (n) => Math.round(n * 10) / 10;
+    let seed = 23; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const cr = (pts, closed, per) => { const n = pts.length, out = [], cnt = closed ? n : n - 1; for (let i = 0; i < cnt; i++) { const p1 = pts[i], p0 = closed ? pts[(i - 1 + n) % n] : pts[Math.max(i - 1, 0)], p2 = closed ? pts[(i + 1) % n] : pts[i + 1], p3 = closed ? pts[(i + 2) % n] : pts[Math.min(i + 2, n - 1)]; for (let k = 0; k < per; k++) { const t = k / per, t2 = t * t, t3 = t2 * t; out.push([0, 1].map((a) => 0.5 * (2 * p1[a] + (-p0[a] + p2[a]) * t + (2 * p0[a] - 5 * p1[a] + 4 * p2[a] - p3[a]) * t2 + (-p0[a] + 3 * p1[a] - 3 * p2[a] + p3[a]) * t3))); } } if (!closed) out.push(pts[n - 1]); return out; };
+    const poly = (p, c) => 'M' + p.map((q) => r1(q[0]) + ' ' + r1(q[1])).join('L') + (c ? 'Z' : '');
+    const hh_ = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+    const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); return (hh_(xi, yi) * (1 - u) + hh_(xi + 1, yi) * u) * (1 - v) + (hh_(xi, yi + 1) * (1 - u) + hh_(xi + 1, yi + 1) * u) * v; };
+    const vnTable = (xa, xb, ya, yb) => { const x0 = Math.floor(Math.min(xa, xb)) - 1, y0 = Math.floor(Math.min(ya, yb)) - 1, w = Math.ceil(Math.max(xa, xb)) - x0 + 3, h = Math.ceil(Math.max(ya, yb)) - y0 + 3, T = new Float32Array(w * h);
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) T[j * w + i] = hh_(i + x0, j + y0);
+      return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), o = (yi - y0) * w + (xi - x0); return (T[o] * (1 - u) + T[o + 1] * u) * (1 - v) + (T[o + w] * (1 - u) + T[o + w + 1] * u) * v; }; };
+    const smo = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+    const P = (x, y) => [(x - 30) * 3.7, (y - 30) * 3.7];
+    const RT = [[684.3,283.8],[693.4,288.0],[702.5,292.2],[711.3,296.9],[719.8,302.2],[727.9,308.0],[735.7,314.2],[743.3,320.7],[750.8,327.4],[758.2,334.1],[766.8,339.0],[776.7,340.2],[786.4,338.0],[795.7,334.3],[804.8,330.2],[814.2,326.7],[824.0,325.0],[833.9,326.0],[842.6,330.8],[846.7,339.7],[846.8,349.6],[842.4,358.5],[835.1,365.3],[827.0,371.2],[818.3,376.1],[809.3,380.5],[800.4,385.0],[791.7,389.1],[782.5,393.0],[773.2,396.8],[763.9,400.5],[754.5,404.0],[745.2,407.5],[735.8,410.9],[726.0,413.0],[716.0,412.7],[706.6,409.7],[697.6,405.3],[688.1,402.2],[678.1,401.7],[668.3,403.4],[658.7,406.1],[649.2,409.5],[639.5,411.9],[629.6,413.2],[619.6,413.5],[609.7,412.7],[599.8,411.0],[590.2,408.5],[580.7,405.2],[571.6,401.2],[562.7,396.5],[554.2,391.3],[545.9,385.6],[538.1,379.5],[530.5,372.9],[522.9,366.5],[513.7,362.6],[504.9,366.2],[500.9,375.3],[497.4,384.6],[492.0,393.0],[484.1,398.9],[474.2,399.5],[464.8,396.2],[456.0,391.4],[447.3,386.6],[438.6,381.7],[429.9,376.6],[421.3,371.6],[412.7,366.5],[404.1,361.4],[395.5,356.3],[386.9,351.2],[378.3,346.0],[369.7,340.9],[361.2,335.7],[352.8,330.3],[345.0,324.0],[337.3,317.6],[329.6,311.2],[322.0,304.8],[314.3,298.4],[306.6,292.0],[298.8,285.7],[290.9,279.6],[283.3,273.2],[275.9,266.4],[270.1,258.3],[269.4,248.5],[270.1,238.5],[269.3,228.5],[266.0,219.2],[259.7,211.5],[252.4,204.6],[245.1,197.8],[237.8,191.0],[230.4,184.2],[223.1,177.4],[215.8,170.6],[208.4,163.8],[201.1,157.0],[193.7,150.2],[186.4,143.5],[179.0,136.7],[171.6,129.9],[164.3,123.1],[156.9,116.4],[149.5,109.6],[142.1,103.0],[133.4,98.0],[124.2,94.1],[114.9,90.4],[105.7,86.5],[96.4,82.8],[87.1,79.1],[77.9,75.4],[68.6,71.6],[59.4,67.6],[50.3,63.6],[43.9,56.2],[45.4,46.5],[53.0,40.5],[62.9,40.7],[72.4,43.8],[81.9,46.8],[91.3,50.1],[100.7,53.5],[110.1,56.9],[119.6,60.2],[129.1,63.4],[138.7,66.2],[148.5,68.1],[158.3,70.1],[168.0,72.2],[177.8,74.3],[187.6,76.5],[197.3,78.7],[207.1,80.8],[216.9,83.0],[226.6,85.2],[236.4,87.3],[246.0,90.0],[255.5,93.0],[265.0,96.2],[274.5,99.4],[284.0,102.6],[293.4,105.9],[302.9,109.2],[312.3,112.5],[321.8,115.8],[331.2,119.1],[340.6,122.5],[350.0,125.8],[359.4,129.3],[368.7,132.8],[378.1,136.3],[387.4,140.0],[396.7,143.7],[406.0,147.5],[415.2,151.3],[424.4,155.1],[433.7,159.0],[442.9,162.8],[452.1,166.7],[461.3,170.6],[470.6,174.4],[479.8,178.3],[489.0,182.2],[498.2,186.1],[507.4,189.9],[516.6,193.8],[525.9,197.7],[535.1,201.6],[544.3,205.5],[553.5,209.3],[562.6,213.6],[566.9,221.9],[567.7,231.7],[576.1,236.7],[585.4,240.4],[594.7,244.3],[603.9,248.2],[613.0,252.1],[622.2,256.1],[631.4,260.1],[640.5,264.2],[649.6,268.2],[658.8,272.3],[667.9,276.4],[677.0,280.5]];
+    const R = cr(RT.map((p) => P(p[0], p[1])), true, 4), N = R.length, cum = [0];
+    for (let i = 1; i <= N; i++) { const a = R[i - 1], b = R[i % N]; cum.push(cum[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+    const Mpt = cum.map((c) => c / cum[N] * LEN);
+    const posAt = (m) => { m = ((m % LEN) + LEN) % LEN; let lo = 0, hi = N; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (Mpt[mid] <= m) lo = mid; else hi = mid; } const a = R[lo], b = R[(lo + 1) % N], f = (m - Mpt[lo]) / ((Mpt[lo + 1] - Mpt[lo]) || 1); return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, ang: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+
+    // profil d'altitude (relevé du graphique fourni)
+    const EL = [[38,655.5],[40,656.3],[42,657.6],[44,657.0],[46,656.4],[48,656.7],[50,657.0],[52,657.1],[54,656.8],[56,656.4],[58,655.9],[60,655.5],[62,655.0],[64,654.5],[66,654.1],[68,653.6],[70,653.2],[72,652.7],[74,652.2],[76,651.7],[78,651.2],[80,650.8],[82,650.4],[84,650.2],[86,650.1],[88,650.1],[90,650.1],[92,650.1],[94,650.1],[96,650.1],[98,650.0],[100,649.9],[102,649.5],[104,648.8],[106,646.6],[108,644.7],[110,643.9],[112,641.1],[114,637.1],[116,637.1],[118,633.0],[120,631.4],[122,627.4],[124,623.3],[126,623.3],[128,619.3],[130,616.5],[132,615.7],[134,612.7],[136,611.5],[138,610.9],[140,610.5],[142,610.4],[144,610.7],[146,611.1],[148,612.3],[150,611.9],[152,612.1],[154,612.3],[156,612.4],[158,612.4],[160,612.5],[162,612.5],[164,612.5],[166,612.6],[168,612.8],[170,613.2],[172,613.8],[174,614.4],[176,615.2],[178,616.4],[180,617.8],[182,620.3],[184,622.3],[186,623.3],[188,625.5],[190,628.3],[192,632.2],[194,635.2],[196,638.0],[198,641.6],[200,645.0],[202,648.4],[204,649.4],[206,652.2],[208,653.4],[210,654.3],[212,654.9],[214,655.3],[216,655.5],[218,655.5],[220,655.5],[222,655.5],[224,655.5],[226,655.4],[228,653.9],[230,653.7],[232,653.6],[234,651.6],[236,651.9],[238,652.2],[240,654.3],[242,654.9],[244,654.8],[246,654.5],[248,654.1],[250,653.8],[252,653.5],[254,653.2],[256,653.1],[258,653.1],[260,652.9],[262,651.4],[264,651.2],[266,648.7],[268,648.3],[270,645.6],[272,645.2],[274,642.6],[276,642.2],[278,640.3],[280,639.1],[282,637.3],[284,636.1],[286,634.2],[288,633.8],[290,631.2],[292,630.8],[294,628.1],[296,627.8],[298,625.3],[300,624.3],[302,623.3],[304,622.6],[306,622.1],[308,621.8],[310,621.6],[312,621.6],[314,621.6],[316,621.5],[318,621.4],[320,621.1],[322,620.7],[324,620.0],[326,619.3],[328,619.2],[330,619.7],[332,621.4],[334,621.2],[336,621.5],[338,621.6],[340,621.6],[342,621.6],[344,621.6],[346,621.6],[348,621.6],[350,621.6],[352,621.6],[354,621.6],[356,621.6],[358,621.6],[360,621.6],[362,621.6],[364,621.6],[366,621.6],[368,621.6],[370,621.6],[372,621.6],[374,621.6],[376,621.6],[378,621.6],[380,621.6],[382,621.6],[384,621.6],[386,621.6],[388,621.6],[390,621.6],[392,621.6],[394,621.6],[396,621.6],[398,621.6],[400,621.6],[402,621.6],[404,621.6],[406,621.6],[408,621.6],[410,621.6],[412,621.6],[414,621.6],[416,621.5],[418,621.4],[420,621.1],[422,620.6],[424,620.0],[426,619.5],[428,619.6],[430,620.4],[432,620.9],[434,624.5],[436,625.2],[438,626.3],[440,628.5],[442,628.5],[444,629.0],[446,629.4],[448,629.5],[450,629.5],[452,629.3],[454,629.1],[456,629.0],[458,628.8],[460,628.6],[462,628.4],[464,628.2],[466,628.0],[468,627.8],[470,627.7],[472,627.6],[474,627.6],[476,627.7],[478,627.7],[480,627.8],[482,627.9],[484,627.9],[486,628.0],[488,628.1],[490,628.1],[492,628.2],[494,628.3],[496,628.3],[498,628.4],[500,628.5],[502,628.5],[504,628.6],[506,628.6],[508,628.7],[510,628.8],[512,628.8],[514,628.9],[516,629.0],[518,629.0],[520,629.1],[522,629.2],[524,629.2],[526,629.3],[528,629.4],[530,629.4],[532,629.5],[534,629.6],[536,629.6],[538,629.7],[540,629.8],[542,629.8],[544,629.9],[546,630.0],[548,630.0],[550,630.1],[552,630.2],[554,630.2],[556,630.3],[558,630.3],[560,630.3],[562,630.3],[564,630.3],[566,630.3],[568,630.3],[570,630.3],[572,630.4],[574,630.6],[576,630.9],[578,631.3],[580,631.8],[582,632.4],[584,633.1],[586,635.1],[588,635.2],[590,636.2],[592,637.1],[594,638.1],[596,638.8],[598,639.5],[600,640.0],[602,640.4],[604,640.7],[606,640.9],[608,641.1],[610,641.1],[612,641.1],[614,641.3],[616,641.5],[618,641.8],[620,642.1],[622,642.6],[624,643.1],[626,643.7],[628,644.5],[630,645.5],[632,646.6],[634,647.6],[636,648.6],[638,649.7],[640,650.6],[642,651.3],[644,651.8],[646,652.2],[648,652.6],[650,652.8],[652,653.0],[654,653.0],[656,653.0],[658,653.0],[660,653.0],[662,653.1],[664,653.2],[666,653.4],[668,653.7],[670,653.9],[672,654.2],[674,654.5],[676,654.8],[678,655.1],[680,655.4],[682,655.7],[684,656.1],[686,656.4],[688,656.7],[690,657.0],[692,656.5],[694,657.6],[696,657.9],[698,658.2],[700,658.5],[702,658.7],[704,658.8],[706,658.9],[708,658.9],[710,658.8],[712,658.7],[714,658.5],[716,658.3],[718,658.1],[720,657.8],[722,657.6],[724,657.3],[726,657.1],[728,656.8],[730,656.6],[732,656.3],[734,656.1],[736,655.9],[738,655.6],[740,655.4],[742,655.1],[744,654.8],[746,654.6],[748,654.3],[750,654.1],[752,653.8],[754,653.6],[756,653.3],[758,653.1],[760,652.9],[762,652.6],[764,652.4],[766,652.1],[768,651.9],[770,651.6],[772,651.4],[774,651.2],[776,651.1],[778,651.0],[780,651.0],[782,651.1],[784,651.3],[786,651.5],[788,651.8],[790,652.2],[792,652.6],[794,653.1],[796,653.7],[798,654.3],[800,654.1],[802,655.6],[804,656.2],[806,656.6],[808,657.0],[810,657.2],[812,657.3],[814,657.4],[816,657.4],[818,657.3],[820,657.3],[822,657.2],[824,657.2],[826,657.1],[828,657.0],[830,656.9],[832,656.9],[834,656.8],[836,656.7],[838,656.6],[840,656.6],[842,656.5],[844,656.4],[846,656.3],[848,656.3],[850,656.2],[852,656.1],[854,656.0],[856,656.0],[858,655.9],[860,655.8],[862,655.7],[864,655.7],[866,655.6],[868,655.5],[870,655.4],[872,655.4],[874,655.2],[874,655.2444051106771]];
+    const elY = (x) => { let i = 0; while (i < EL.length - 2 && EL[i + 1][0] <= x) i++; const a = EL[i], c = EL[i + 1]; return a[1] + (c[1] - a[1]) * Math.max(0, Math.min(1, (x - a[0]) / ((c[0] - a[0]) || 1))); };
+    const NA = 436; let AS = []; for (let i = 0; i <= NA; i++) AS.push(17.8 - (elY(38 + i / NA * 832) - 610.5) * 0.10744);
+    { const B = AS; AS = B.map((v, i) => { let s = 0, c = 0; for (let k = -2; k <= 2; k++) { const j = i + k; if (j >= 0 && j <= NA) { s += B[j]; c++; } } return s / c; }); }
+    const alt = (m) => { m = ((m % LEN) + LEN) % LEN; const s = m / 10, i = Math.min(NA - 1, Math.floor(s)); return AS[i] + (AS[i + 1] - AS[i]) * (s - i); };
+    const grad = (m) => (alt(m + 60) - alt(m - 60)) / 120 * 100;
+
+    // l'île : rive à 170–350 unités du circuit (contour irrégulier), entourée d'eau
+    const Rs = R.filter((_, i) => i % 3 === 0), NR = Rs.length;
+    const OX = -800, OY = -700, GW = 588, GH = 375, CS = 8, SDg = new Float32Array(GW * GH);
+    const vnM = vnTable(OX * 0.0035, (OX + GW * CS) * 0.0035, OY * 0.0035, (OY + GH * CS) * 0.0035);
+    for (let gy = 0; gy < GH; gy++) {
+      const y = gy * CS + OY, xs = []; // croisements de la rangée (intérieur/extérieur du circuit), comme le test point-dans-polygone d'origine
+      for (let i = 0, j = NR - 1; i < NR; j = i++) { const a = Rs[i], c = Rs[j]; if ((a[1] > y) !== (c[1] > y)) xs.push((c[0] - a[0]) * (y - a[1]) / (c[1] - a[1]) + a[0]); }
+      for (let gx = 0; gx < GW; gx++) {
+        const x = gx * CS + OX; let ins = false; for (let k = 0; k < xs.length; k++) if (x < xs[k]) ins = !ins;
+        let m2 = 1e18; for (let i = 0; i < NR; i++) { const dx = Rs[i][0] - x, dy = Rs[i][1] - y, d2 = dx * dx + dy * dy; if (d2 < m2) m2 = d2; }
+        const M = 260 + 90 * (vnM(x * 0.0035, y * 0.0035) * 2 - 1), d = Math.sqrt(m2);
+        SDg[gy * GW + gx] = ins ? -(M + d) : d - M;
+      }
+    }
+    const SDs = (x, y) => { const gx = Math.min(GW - 1.001, Math.max(0, (x - OX) / CS)), gy = Math.min(GH - 1.001, Math.max(0, (y - OY) / CS)), x0 = gx | 0, y0 = gy | 0, fx = gx - x0, fy = gy - y0, i = y0 * GW + x0; return (SDg[i] * (1 - fx) + SDg[i + 1] * fx) * (1 - fy) + (SDg[i + GW] * (1 - fx) + SDg[i + GW + 1] * fx) * fy; };
+    // distance à la route par cases (même résultat qu'en parcourant tout le tracé)
+    const RB = 60, rbk = new Map();
+    R.forEach((p) => { const key = Math.floor(p[0] / RB) + ',' + Math.floor(p[1] / RB); let a = rbk.get(key); if (!a) { a = []; rbk.set(key, a); } a.push(p); });
+    const nearRoad = (x, y, lim) => { const bx = Math.floor(x / RB), by = Math.floor(y / RB), rr = Math.ceil(lim / RB); for (let i = -rr; i <= rr; i++) for (let j = -rr; j <= rr; j++) { const a = rbk.get((bx + i) + ',' + (by + j)); if (a) for (let k = 0; k < a.length; k++) { const dx = a[k][0] - x, dy = a[k][1] - y; if (dx * dx + dy * dy < lim * lim) return true; } } return false; };
+
+    // image du terrain (1 pixel = 2,5 unités)
+    const TW = 4700, TH = 3000, PXU = 2.5, IW = TW / PXU, IH = TH / PXU, terrain = document.createElement('canvas'); terrain.width = IW; terrain.height = IH;
+    { const c2 = terrain.getContext('2d'), im = c2.createImageData(IW, IH), D = im.data;
+      const L1 = [112, 156, 80], L2 = [134, 174, 92], BANK = [96, 134, 70], STO = [178, 168, 136], WETC = [118, 110, 92], SH = [112, 172, 164], DEP = [34, 84, 116];
+      const xa = OX, xb = OX + TW, ya = OY, yb = OY + TH;
+      const nW1 = vnTable(xa * 0.03, xb * 0.03, ya * 0.012, yb * 0.012), nW2 = vnTable(xa * 0.1, xb * 0.1, ya * 0.05, yb * 0.05);
+      const nP1 = vnTable(0, IW * 0.3, 0, IH * 0.3), nP2 = vnTable(0, IW, 0, IH);
+      const nG1 = vnTable(xa * 0.006, xb * 0.006, ya * 0.006, yb * 0.006), nG2 = vnTable(xa * 0.02, xb * 0.02, ya * 0.02, yb * 0.02);
+      let c0 = 0, c1 = 0, c2v = 0;
+      const mix = (b0, b1, b2, t) => { c0 += (b0 - c0) * t; c1 += (b1 - c1) * t; c2v += (b2 - c2v) * t; };
+      for (let py = 0; py < IH; py++) for (let px = 0; px < IW; px++) {
+        const x = px * PXU + OX, y = py * PXU + OY, sd = SDs(x, y), o = (py * IW + px) * 4;
+        if (sd > 0) {
+          const n = nW1(x * 0.03, y * 0.012) * 0.5 + nW2(x * 0.1, y * 0.05) * 0.3, t = smo(0, 240, sd), k = 0.9 + n * 0.22;
+          c0 = (SH[0] + (DEP[0] - SH[0]) * t) * k; c1 = (SH[1] + (DEP[1] - SH[1]) * t) * k; c2v = (SH[2] + (DEP[2] - SH[2]) * t) * k;
+          if (sd < 9) mix(226, 238, 236, (1 - sd / 9) * 0.6);
+        } else {
+          const d = -sd, nz = nP1(px * 0.3, py * 0.3) * 0.6 + nP2(px, py) * 0.4, t = smo(0.35, 0.65, nG1(x * 0.006, y * 0.006) * 0.7 + nG2(x * 0.02, y * 0.02) * 0.3);
+          const k = (0.93 + nz * 0.14) * (0.97 + 0.03 * Math.sin(y * 0.12 + x * 0.05));
+          c0 = (L1[0] + (L2[0] - L1[0]) * t) * k; c1 = (L1[1] + (L2[1] - L1[1]) * t) * k; c2v = (L1[2] + (L2[2] - L1[2]) * t) * k;
+          if (d < 30) mix(BANK[0], BANK[1], BANK[2], smo(30, 8, d) * 0.7);
+          if (d < 12) { const ks = 0.92 + nz * 0.16; mix(STO[0] * ks, STO[1] * ks, STO[2] * ks, smo(12, 4, d)); }
+          if (d < 3) mix(WETC[0], WETC[1], WETC[2], smo(3, 0, d));
+        }
+        D[o] = Math.min(255, c0); D[o + 1] = Math.min(255, c1); D[o + 2] = Math.min(255, c2v); D[o + 3] = 255;
+      }
+      c2.putImageData(im, 0, 0); }
+
+    // arbres du parc (feuillus et pins, rangés par cases)
+    const trees = [];
+    for (let k = 0, cnt = 0; k < 90000 && cnt < 5000; k++) {
+      const x = rnd() * 3300 - 100, y = rnd() * 1600 - 50, pn = rnd() < 0.25, r = (pn ? 6 + rnd() * 3 : 8 + rnd() * 5) * 1.25;
+      if (SDs(x, y) > -16 || nearRoad(x, y, r + 16)) continue;
+      const g = vn(x * 0.0045, y * 0.0045) * 0.7 + vn(x * 0.015, y * 0.015) * 0.3; if (rnd() > (g > 0.52 ? 1 : 0.14)) continue;
+      trees.push({ x, y, r, pine: pn }); cnt++;
+    }
+    const road = new Path2D(poly(R, true));
+    let checkW, checkB;
+    { const p = posAt(0), tx = Math.cos(p.ang), ty = Math.sin(p.ang), nx = -ty, ny = tx, Q = (u, v) => [p.x + tx * u + nx * v, p.y + ty * u + ny * v]; let wd = '', bd = '';
+      for (let c = 0; c < 2; c++) for (let j = 0; j < 8; j++) { const q = poly([Q(-4 + c * 4, -8 + j * 2), Q(c * 4, -8 + j * 2), Q(c * 4, -6 + j * 2), Q(-4 + c * 4, -6 + j * 2)], true); if ((c + j) % 2) wd += q; else bd += q; }
+      checkW = new Path2D(wd); checkB = new Path2D(bd); }
+    const xs = R.map((p) => p[0]), ys = R.map((p) => p[1]), mg = 230, bx0 = Math.min(...xs) - mg, by0 = Math.min(...ys) - mg;
+    const vb = { x: bx0, y: by0, w: Math.max(...xs) + mg - bx0, h: Math.max(...ys) + mg + 200 - by0 }; // marge du bas : la borne 1 reste visible au-dessus de l'étiquette « CIRCUIT »
+
+    const strokeP = (ctx, p, col, w, o) => { o = o || {}; ctx.globalAlpha = o.a == null ? 1 : o.a; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]); ctx.stroke(p); ctx.globalAlpha = 1; };
+    const fillP = (ctx, p, col, a) => { ctx.globalAlpha = a == null ? 1 : a; ctx.fillStyle = col; ctx.fill(p); ctx.globalAlpha = 1; };
+    function drawBase(ctx, bounds, Wd) {
+      ctx.fillStyle = '#2d6a86'; ctx.fillRect(-4000, -4000, 9000, 12000);
+      ctx.imageSmoothingEnabled = true; ctx.drawImage(terrain, OX, OY, TW, TH);
+      const cells = []; const c0 = Math.floor((bounds.x0 - 20) / Wd.CELL), c1 = Math.floor((bounds.x1 + 20) / Wd.CELL), rr0 = Math.floor((bounds.y0 - 20) / Wd.CELL), rr1 = Math.floor((bounds.y1 + 20) / Wd.CELL);
+      for (let cx = c0; cx <= c1; cx++) for (let cy = rr0; cy <= rr1; cy++) { const c = Wd.treeCells.get(cx + ',' + cy); if (c) cells.push(c); }
+      cells.forEach((c) => fillP(ctx, c.shadow, '#14230f', 0.3));
+      cells.forEach((c) => fillP(ctx, c.leaf, '#4d8a3a')); cells.forEach((c) => fillP(ctx, c.leafHi, '#7db854'));
+      cells.forEach((c) => fillP(ctx, c.pine, '#2f5a35')); cells.forEach((c) => fillP(ctx, c.pineHi, '#4a7d45'));
+      ctx.save(); ctx.translate(2.5, 4.5); strokeP(ctx, road, '#10200f', 19, { a: 0.28 }); ctx.restore();
+      strokeP(ctx, road, '#f4f1e8', 19); strokeP(ctx, road, '#4a4d53', 16);
+      fillP(ctx, checkW, '#ffffff'); fillP(ctx, checkB, '#14171c');
+    }
+    function drawOverlay(ctx) {
+      const p = posAt(0);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang);
+      ctx.globalAlpha = 0.3; ctx.fillStyle = '#10200f'; ctx.fillRect(2.5, -7, 7, 28); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#14171c'; ctx.beginPath(); ctx.arc(0, -15, 3.4, 0, Math.PI * 2); ctx.arc(0, 15, 3.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-3.5, -14, 7, 28); ctx.lineWidth = 0.8; ctx.strokeStyle = '#fff'; ctx.strokeRect(-3.5, -14, 7, 28);
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 9; j++) { ctx.fillStyle = (i + j) % 2 ? '#14171c' : '#fff'; ctx.fillRect(-3 + i * 3, -13 + j * 3, 3, Math.min(3, 13 - (-13 + j * 3))); }
+      ctx.restore();
+      const txt = 'DÉPART · ARRIVÉE'; ctx.font = '700 13px "Barlow Condensed", "Arial Narrow", sans-serif'; const w = ctx.measureText(txt).width + 22;
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(p.x - w / 2, p.y - 48, w, 23, 6); else ctx.rect(p.x - w / 2, p.y - 48, w, 23);
+      ctx.fillStyle = '#14171c'; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(txt, p.x, p.y - 36.5);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - 26); ctx.lineTo(p.x, p.y - 18); ctx.lineWidth = 1.2; ctx.strokeStyle = '#fff'; ctx.stroke();
+    }
+    function drawMiniGV(ctx) {
+      ctx.fillStyle = '#2d6a86'; ctx.fillRect(-4000, -4000, 9000, 12000);
+      ctx.drawImage(terrain, OX, OY, TW, TH);
+      strokeP(ctx, road, '#ffffff', 44); strokeP(ctx, road, '#2b2f36', 30);
+    }
+    const section = (d) => { const m = ((d % LEN) + LEN) % LEN, g = grad(m), gs = (alt(m + 150) - alt(m - 150)) / 3, nf = (v) => v.toFixed(1).replace('.', ',');
+      if (gs > 0.5) return ['MONTÉE · ' + nf(Math.abs(g)) + ' %', '#ff9f1c'];
+      if (gs < -0.5) return ['DESCENTE · ' + nf(Math.abs(g)) + ' %', '#5aa9e6'];
+      return ['PLAT · ' + nf(Math.abs(g)) + ' %', '#3ddc84']; };
+
+    return {
+      L: {}, trees, posAt, mpu: LEN / cum[N], lap: LEN, vb,
+      elev: (f) => alt(f * LEN), altM: alt, gradeM: grad,
+      drawBase, drawOverlay, drawMini: drawMiniGV, section,
+    };
+  }
+
   // ---------------------------------------------------------------- parcours disponibles
   const COURSES = {
     valdespins: {
@@ -863,7 +999,15 @@
       kms: [5, 10, 15, 20, 25, 30],
       elevStyle: { min: 0, max: 300, ticks: [100, 200, 300], grade: true, step: 5 },
     },
+    gv: {
+      id: 'gv', name: 'Circuit Gilles-Villeneuve', km: 4.36, lap: 4361, build: buildGV,
+      bg: [-4000, -4000, 9000, 12000], vb: { x: 0, y: 0, w: 3200, h: 1500 },
+      labels: [['ÎLE NOTRE-DAME', 1620, 980]], kms: [1, 2, 3, 4],
+      elevStyle: { min: 12, max: 18, ticks: [14, 16, 18], grade: true, step: 1 },
+    },
   };
+  // distance d'un parcours pour l'affichage : 5 → « 5,0 », 4.36 → « 4,36 »
+  const kmText = (km) => (Number.isInteger(km) ? km + ',0' : String(km).replace('.', ','));
   const vbOf = (id) => world(id).vb || getCourse(id).vb;
   const getCourse = (id) => COURSES[id] || COURSES.valdespins;
   const WORLDS = {};
@@ -1235,5 +1379,5 @@
 
   const list = () => Object.values(COURSES).map((c) => ({ id: c.id, name: c.name, km: c.km }));
   const section = (id, dist) => { const W = world(id); return W.section ? W.section(dist) : null; };
-  root.Course = { LAP, world, get: getCourse, list, elevAt, vbOf, section, speedFromPower, colorFor, initials, groupFormation, CourseView, MiniMap, ElevChart };
+  root.Course = { LAP, kmText, world, get: getCourse, list, elevAt, vbOf, section, speedFromPower, colorFor, initials, groupFormation, CourseView, MiniMap, ElevChart };
 })(window);
