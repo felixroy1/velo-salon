@@ -76,6 +76,7 @@ form { display: grid; gap: 14px; }
 .ride .tile.hero { align-content: space-between; }
 .ride .next { margin-top: 10px; }
 .ride .chartp { padding: 12px 14px 8px; }
+.ride.free .chartp, .ride.free .nextp { display: none; }
 @media (min-width: 900px) {
   .ride { grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); grid-template-areas: "tool tool" "hero stats" "chart next"; }
   .ride .toolbar { grid-area: tool; } .ride .tile.hero { grid-area: hero; } .ride .stats { grid-area: stats; grid-template-columns: 1fr; }
@@ -223,7 +224,7 @@ form { display: grid; gap: 14px; }
           <button id="cErg" aria-pressed="true" title="ERG|La page règle la résistance pour que tu tiennes la puissance cible, peu importe ta cadence.">ERG</button><button id="cFree" aria-pressed="false" title="Libre|Tu gères toi-même ta puissance. Tu peux régler une pente avec − et +.">Libre</button>
         </div>
         <span id="slopeBox" class="stepper" hidden>
-          <span class="label" title="Pente|En mode Libre, simule une montée ou une descente : la résistance change.">Pente</span>
+          <span class="label" id="slopeLbl" title="Pente|En séance, mode Libre : une pente fixe que tu choisis (les côtes du parcours ne changent pas la résistance, seulement ta vitesse). En sortie libre : un ajustement ajouté à la pente du parcours.">Pente</span>
           <button id="sMinus" aria-label="Baisser la pente de 1 %" title="Pente −1 %|Rend le pédalage plus facile.">−</button>
           <output id="sVal">0 %</output>
           <button id="sPlus" aria-label="Augmenter la pente de 1 %" title="Pente +1 %|Rend le pédalage plus difficile.">+</button>
@@ -276,14 +277,14 @@ form { display: grid; gap: 14px; }
             <div class="c-me" id="cMe">
               <div class="row">
                 <div><span class="lbl">Toi</span><div class="big-w" id="cW">–<small>W</small></div></div>
-                <div><span class="lbl" style="display:block;text-align:right">Reste</span><div class="c-remain" id="cRem">0:00</div></div>
+                <div><span class="lbl" style="display:block;text-align:right" id="cRemLbl">Reste</span><div class="c-remain" id="cRem">0:00</div></div>
               </div>
               <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="zchip" id="cZone">–</span><span style="color:#b4c2d0" id="cPct"></span></div>
               <div class="tgt"><span class="lbl" id="cTgtLbl">Cible</span><b id="cTgt">–</b><span id="cDelta" style="font-size:14px"></span></div>
             </div>
             <div class="c-prof">
               <div class="top"><span><span class="lbl">Suivant</span>&nbsp; <span id="cNext">–</span></span><span><span class="lbl">Durée</span>&nbsp; <b id="cTime">0:00</b></span></div>
-              <div class="chartwrap"><canvas id="cProf" aria-label="Profil de la séance avec ta position"></canvas></div>
+              <div class="chartwrap"><canvas id="cProf" aria-label="Profil de la séance avec ta position"></canvas></div><div class="c-freemsg"><b>Sortie libre</b><span>Pas d’intervalles : chacun roule à son rythme. En côte, la résistance augmente ; en descente, elle diminue.</span></div>
             </div>
             <div class="c-dist">
               <div><span class="lbl">Temps écoulé</span><div><b id="cEl">0:00</b></div></div>
@@ -403,6 +404,7 @@ form { display: grid; gap: 14px; }
   }
 
   let myDist = 0, mySpeed = 0, distSession = null, lastDistAt = 0, lastRankAt = 0;
+  if (Net.TEST) window.__vsTest = { setDist: (d) => { myDist = d; } }; // tests locaux seulement (?test)
   const nf = (v, d) => v.toFixed(d).replace('.', ',');
   function setView(v) {
     view = v; me.view = v; saveMe();
@@ -460,6 +462,7 @@ form { display: grid; gap: 14px; }
   const disconnectSensors = () => Object.keys(sensors).forEach((k) => { if (sensors[k]) { sensors[k].disconnect(); sensors[k] = null; } });
   let intensity = me.intensity || 1;
   let ergOn = me.erg !== false, slope = me.slope ?? 1, lastSlope = null;
+  let slopeAdj = 0, lastSlopeAt = 0, curSlope = null; // sortie libre : ajustement ajouté à la pente du parcours
   let lastTarget = null, lastSentAt = 0;
   const countdown = UI.makeCountdown($('count'), $('countNum'));
   const beeps = UI.makeIntervalBeeper();
@@ -512,10 +515,13 @@ form { display: grid; gap: 14px; }
     if (v && v.workout && v.workout.segments) {
       const segs = (Array.isArray(v.workout.segments) ? v.workout.segments : Object.values(v.workout.segments))
         .map((s) => ({ start: s.start, dur: s.dur, p0: s.p0 ?? null, p1: s.p1 ?? s.p0 ?? null, cad: s.cad || null, label: s.label || null }));
-      const sig = v.workout.name + segs.length + v.workout.total;
-      if (!W || W._sig !== sig) { W = { name: v.workout.name, total: v.workout.total, segments: segs, _sig: sig }; if (profile) profile.set(W); if (cProfile) cProfile.set(W); }
-    } else W = null;
+      const sig = v.workout.name + segs.length + v.workout.total + (v.workout.free ? 'L' : '');
+      if (!W || W._sig !== sig) { W = { name: v.workout.name, total: v.workout.total, segments: segs, free: !!v.workout.free, _sig: sig }; if (profile) profile.set(W); if (cProfile) cProfile.set(W); syncControl(); }
+    } else if (W) { W = null; syncControl(); }
   }
+  // Sortie libre (pas de séance imposée) : pas d'ERG, la résistance suit la pente du parcours
+  const isFree = () => !!(W && W.free);
+  const ergEff = () => ergOn && !isFree();
 
   // ---------- 2. Mode
   function goMode() {
@@ -672,6 +678,18 @@ form { display: grid; gap: 14px; }
   $('iMinus').addEventListener('click', () => { intensity = Math.max(0.5, Math.round((intensity - 0.05) * 100) / 100); saveMe(); syncIntensity(); });
   $('iPlus').addEventListener('click', () => { intensity = Math.min(1.5, Math.round((intensity + 0.05) * 100) / 100); saveMe(); syncIntensity(); });
   function syncControl() {
+    if (!$('cErg')) return;
+    if (isFree()) { // sortie libre : pas de cible, la page règle la pente selon le parcours
+      const canS = !trainer || trainer.slopeSupported !== false;
+      $('cErg').parentElement.hidden = true; $('slopeBox').hidden = noControl || !canS;
+      $('slopeLbl').textContent = 'Ajustement';
+      $('sVal').textContent = `${slopeAdj > 0 ? '+' : slopeAdj < 0 ? '−' : '±'}${Math.abs(slopeAdj)} %`;
+      $('cHint').textContent = noControl || !canS
+        ? 'Sortie libre : roule à ton rythme (la pente ne peut pas être réglée sur ce home trainer).'
+        : 'Sortie libre : la résistance suit la pente du parcours. − et + enlèvent ou ajoutent de la pente.';
+      lastTarget = null; lastSlope = null; return;
+    }
+    $('slopeLbl').textContent = 'Pente';
     $('cErg').setAttribute('aria-pressed', String(ergOn)); $('cFree').setAttribute('aria-pressed', String(!ergOn));
     $('cHint').textContent = ergOn
       ? 'La page règle la puissance pour toi, avec une montée progressive au départ et après un arrêt.'
@@ -690,8 +708,8 @@ form { display: grid; gap: 14px; }
   }
   $('cErg').addEventListener('click', () => { ergOn = true; softReset(); saveMe(); syncControl(); });
   $('cFree').addEventListener('click', () => { ergOn = false; saveMe(); syncControl(); });
-  $('sMinus').addEventListener('click', () => { slope = Math.max(-5, slope - 1); saveMe(); syncControl(); });
-  $('sPlus').addEventListener('click', () => { slope = Math.min(15, slope + 1); saveMe(); syncControl(); });
+  $('sMinus').addEventListener('click', () => { if (isFree()) slopeAdj = Math.max(-5, slopeAdj - 1); else slope = Math.max(-5, slope - 1); saveMe(); syncControl(); });
+  $('sPlus').addEventListener('click', () => { if (isFree()) slopeAdj = Math.min(10, slopeAdj + 1); else slope = Math.min(15, slope + 1); saveMe(); syncControl(); });
   // ---------- Plein écran (zone de séance)
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   const canFs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
@@ -760,7 +778,7 @@ form { display: grid; gap: 14px; }
     const running = !!(sess && sess.state === 'running' && cd <= 0 && !done);
     if (running && !wasRunning) softReset(); // GO ou reprise après pause : on repart en douceur
     wasRunning = running;
-    const sendW = mode === 'erg' && ergOn && !noControl && running && target != null ? softTarget(target, pw, cad) : target;
+    const sendW = mode === 'erg' && ergEff() && !noControl && running && target != null ? softTarget(target, pw, cad) : target;
 
     if (mode === 'read') {
       $('rPower').innerHTML = pw == null ? '–' : `${pw}<small>W</small>`;
@@ -800,6 +818,19 @@ form { display: grid; gap: 14px; }
       }).join('') : `<span class="hint">${W ? (done ? 'Séance terminée.' : 'Dernier intervalle.') : 'La séance apparaîtra ici dès que l’hôte l’aura choisie.'}</span>`;
       if (profile && view !== 'course') profile.cursor(t);
       $('eEl').textContent = fmt(t);
+      $('ergView').classList.toggle('free', isFree());
+      if (isFree() && !done) { // sortie libre : pas de cible, on montre la pente et le temps écoulé
+        const gpF = sess && sess.mode === 'group' ? groupPos(now, running) : null;
+        const eF = Course.elevAt(courseId(), gpF ? gpF.d : myDist), gF = eF ? eF.grade : 0;
+        $('eHero').style.setProperty('--zc', 'var(--z2)');
+        $('eTargetLbl').textContent = 'Pente du parcours'; $('eTarget').innerHTML = `${gF >= 0.05 ? '+' : gF <= -0.05 ? '−' : ''}${nf(Math.abs(gF), 1)}<small style="font-size:.4em;margin-left:.06em">%</small>`;
+        $('eRemainLbl').textContent = 'Temps écoulé'; $('eRemain').textContent = fmt(t); $('eRemain').parentElement.classList.remove('hot');
+        const fb = ['<span class="zone" style="--zc:var(--z2)">Sortie libre</span>', '<span>Roule à ton rythme</span>'];
+        fb.push(noControl ? '<span>Pente non réglable sur ce home trainer</span>' : `<span>La résistance suit la pente${slopeAdj ? ` (${slopeAdj > 0 ? '+' : '−'}${Math.abs(slopeAdj)} %)` : ''}</span>`);
+        if (stateTxt) fb.push(`<span class="chip">${escapeHtml(stateTxt)}</span>`);
+        $('eSub').innerHTML = fb.join(''); $('eBar').style.width = '0%'; $('eDelta').textContent = '';
+        $('eNext').innerHTML = '<span class="hint">Pas d’intervalles : roule à ton rythme. En côte, ça devient plus dur ; en descente, plus facile.</span>';
+      }
       // --- distance virtuelle (remise à zéro à chaque nouveau départ)
       const nowP = performance.now(); const dtD = lastDistAt ? Math.min((nowP - lastDistAt) / 1000, 1) : 0; lastDistAt = nowP;
       if (sess && sess.startAt && sess.startAt !== distSession && running) { distSession = sess.startAt; myDist = 0; avgSum = 0; avgTime = 0; lapIdx = 0; lapStartT = 0; lapValid = !(sess.mode === 'group'); }
@@ -811,7 +842,16 @@ form { display: grid; gap: 14px; }
       trackLap(t, running);
       if (view === 'course' && courseView) renderCourse(now, { t, i, s, rem, pNow, started, done, total, pw, running, z: s ? zoneOf(segAvg(s)) : null });
       // consigne ERG envoyée au home trainer
-      if (!ergOn && trainer && trainer.canErg && trainer.connected) {
+      if (isFree() && trainer && trainer.canErg && trainer.connected) {
+        // sortie libre : pente du parcours à ta position (ou à celle du peloton en mode Groupe) + ton ajustement
+        const gpS = sess && sess.mode === 'group' ? groupPos(now, running) : null;
+        const eS = running ? Course.elevAt(courseId(), gpS ? gpS.d : myDist) : null;
+        const want = Math.round(Math.max(-10, Math.min(20, (eS ? eS.grade : 0) + slopeAdj)) * 10) / 10;
+        const nowMs = Date.now();
+        if (lastSlope == null || (want !== lastSlope && (Math.abs(want - lastSlope) >= 0.5 || nowMs - lastSlopeAt >= 2000))) { trainer.setSlope(want); lastSlope = want; lastSlopeAt = nowMs; }
+        curSlope = want;
+      } else if (!ergOn && trainer && trainer.canErg && trainer.connected) {
+        // séance en mode Libre : pente fixe choisie par l'athlète (les côtes du parcours ne changent que la vitesse)
         if (slope !== lastSlope) { trainer.setSlope(slope); lastSlope = slope; }
       } else if (sendW != null && trainer && trainer.canErg && trainer.connected) {
         const nowMs = Date.now();
@@ -849,6 +889,16 @@ form { display: grid; gap: 14px; }
     const nx = W && !o.done ? W.segments[o.i + 1] : null;
     $('cNext').textContent = nx ? `${segLabel(nx)} · ${nx.p0 == null ? 'libre' : Math.round(nx.p0 * me.ftp * intensity) + ' W'} · dans ${fmt(o.rem)}` : (W ? 'Fin de la séance' : '–');
     $('cTime').textContent = W ? fmt(W.total) : '0:00'; $('cEl').textContent = fmt(o.t);
+    $('cRemLbl').textContent = isFree() ? 'Écoulé' : 'Reste';
+    $('courseView').classList.toggle('free-ride', isFree());
+    if (isFree() && !o.done) { // sortie libre
+      const eF = Course.elevAt(courseId(), posD), gF = eF ? eF.grade : 0;
+      $('cMe').style.setProperty('--zc', 'var(--z2)');
+      $('cRem').textContent = fmt(o.t); $('cRem').classList.remove('hot');
+      $('cZone').textContent = 'Sortie libre'; $('cPct').textContent = 'Roule à ton rythme';
+      $('cTgtLbl').textContent = 'Pente'; $('cTgt').textContent = `${gF >= 0.05 ? '+' : gF <= -0.05 ? '−' : ''}${nf(Math.abs(gF), 1)} %`; $('cDelta').textContent = '';
+      $('cNext').textContent = 'Pas d’intervalles · la résistance suit la pente'; $('cTime').textContent = 'Libre';
+    }
     if (cProfile) cProfile.cursor(o.t);
     const gp = group ? groupPos(now, o.running) : null; // en mode Groupe : vitesse et distance du peloton
     $('cSpd').textContent = nf(gp ? gp.v : mySpeed, 1);

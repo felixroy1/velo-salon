@@ -47,6 +47,7 @@
 .empty { display: grid; justify-items: center; text-align: center; gap: 14px; padding: clamp(28px, 7vh, 72px) 22px; }
 .empty p { margin: 0; color: var(--muted); max-width: 52ch; line-height: 1.5; font-size: 17px; }
 .empty .big-ic { width: 56px; height: 56px; color: var(--brand2); }
+.emptybtns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .empty h2 { font-size: clamp(28px, 4vw, 40px); }
 .drop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--overlay); border: 4px dashed var(--accent); font: 700 40px var(--display); }
 
@@ -102,6 +103,10 @@
         Importer une séance (.zwo)
         <input type="file" id="file" accept=".zwo,.erg,.mrc,.fit">
       </label>
+      <button id="freeBtn" title="Sortie libre|Roulez ensemble sur le parcours sans séance imposée. Chacun roule à son rythme et la résistance suit la pente du parcours.">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18l5-7 4 4 4-6 5 9"/></svg>
+        Sortie libre
+      </button>
       <button id="soundBtn" aria-pressed="true" title="Son|Bips de fin d'intervalle et décompte 3-2-1 sur cet ordinateur.">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path id="waves" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
         <span id="soundTxt">Son activé</span>
@@ -157,9 +162,12 @@ Verrouillé pendant la séance.">Mode</span>
 
   <section class="panel empty" id="emptyState">
     <svg class="icon big-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-    <h2>Importe la séance du jour</h2>
+    <h2>Importe la séance du jour ou pars en sortie libre</h2>
     <p>Fichier <strong>.zwo</strong> : dans TrainingPeaks, ouvre la séance → <em>Exporter</em> → <em>ZWO</em>. Tu peux aussi glisser le fichier n'importe où sur cette page.</p>
-    <label class="btn primary" title="Choisir une séance|Fichier .zwo exporté de TrainingPeaks (Exporter → ZWO).">Choisir le fichier .zwo<input type="file" id="file2" accept=".zwo,.erg,.mrc,.fit"></label>
+    <div class="emptybtns">
+      <label class="btn primary" title="Choisir une séance|Fichier .zwo exporté de TrainingPeaks (Exporter → ZWO).">Choisir le fichier .zwo<input type="file" id="file2" accept=".zwo,.erg,.mrc,.fit"></label>
+      <button id="freeBtn2" title="Sortie libre|Pas de séance imposée : chacun roule à son rythme sur le parcours et la résistance suit la pente.">Sortie libre (sans séance)</button>
+    </div>
     <p class="hint">Les athlètes déjà connectés verront la séance apparaître dès qu'elle sera importée.</p>
   </section>
 
@@ -201,11 +209,11 @@ Verrouillé pendant la séance.">Mode</span>
             <div><span class="lbl" id="cNowLbl">Intervalle</span><div class="big-w" id="cPctBig">–</div></div>
             <div><span class="lbl" style="display:block;text-align:right" id="cRemLbl">Reste</span><div class="c-remain" id="cRem">0:00</div></div>
           </div>
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="zchip" id="cZone">–</span><span style="color:#b4c2d0">% de la FTP de chacun</span></div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="zchip" id="cZone">–</span><span style="color:#b4c2d0" id="cZoneSub">% de la FTP de chacun</span></div>
         </div>
         <div class="c-prof">
           <div class="top"><span><span class="lbl">Suivant</span>&nbsp; <span id="cNext">–</span></span><span><span class="lbl">Durée</span>&nbsp; <b id="cTime">0:00</b></span></div>
-          <div class="chartwrap"><canvas id="cProf" aria-label="Profil de la séance"></canvas></div>
+          <div class="chartwrap"><canvas id="cProf" aria-label="Profil de la séance"></canvas></div><div class="c-freemsg"><b>Sortie libre</b><span>Pas d’intervalles : chacun roule à son rythme. En côte, la résistance augmente ; en descente, elle diminue.</span></div>
         </div>
         <div class="c-dist">
           <div><span class="lbl">Temps écoulé</span><div><b id="cEl">0:00</b></div></div>
@@ -314,7 +322,7 @@ Verrouillé pendant la séance.">Mode</span>
     if (perso) { $('vSeance').setAttribute('aria-pressed', String(v !== 'course')); $('vCourse').setAttribute('aria-pressed', String(v === 'course')); setPerso(false); return; }
     $('vSeance').setAttribute('aria-pressed', String(v !== 'course')); $('vCourse').setAttribute('aria-pressed', String(v === 'course'));
     $('courseSec').hidden = v !== 'course';
-    $('mainSec').hidden = v === 'course' || !W; $('profileSec').hidden = v === 'course' || !W; $('emptyState').hidden = v === 'course' || !!W;
+    $('mainSec').hidden = v === 'course' || !W; $('profileSec').hidden = v === 'course' || !W || !!W.free; $('emptyState').hidden = v === 'course' || !!W;
     if (v === 'course') {
       if (!courseView) { courseView = new Course.CourseView($('cMap'), { labels: 'all' }); miniMap = new Course.MiniMap($('cMini'), 'logo-couleur.png'); elevChart = new Course.ElevChart($('cElev')); cProfile = new UI.Profile($('cProf')); }
       applyCourse(); courseView.start(); requestAnimationFrame(() => { if (W) cProfile.set(W); });
@@ -379,6 +387,12 @@ Verrouillé pendant la séance.">Mode</span>
     const nx = W && !o.done ? W.segments[o.i + 1] : null;
     $('cNext').textContent = nx ? `${segLabel(nx)} · ${pctText(nx)} · dans ${fmt(o.rem)}` : (W ? 'Fin de la séance' : '–');
     $('cTime').textContent = W ? fmt(W.total) : '0:00'; $('cEl').textContent = fmt(o.t); if (cProfile && W) cProfile.cursor(o.t);
+    $('cRemLbl').textContent = W && W.free ? 'Écoulé' : 'Reste';
+    $('courseSec').classList.toggle('free-ride', !!(W && W.free)); $('cZoneSub').textContent = W && W.free ? 'Chacun roule à son rythme' : '% de la FTP de chacun';
+    if (W && W.free && !o.done) { // sortie libre : pas de cible, temps écoulé
+      $('cNowLbl').textContent = 'Sortie libre'; $('cPctBig').innerHTML = 'Libre'; $('cRem').textContent = fmt(o.t); $('cRem').classList.remove('hot');
+      $('cZone').textContent = 'Sortie libre'; $('cNext').textContent = 'Pas d’intervalles · résistance selon la pente'; $('cTime').textContent = 'Libre';
+    }
     const rel = (r) => (rankUnit === 'pct' && r.ftp ? (r.watts || 0) / r.ftp : (r.watts || 0)); // en mode Groupe : tri selon l'unité choisie
     const order = grpF ? list.slice().sort((a, b) => rel(b) - rel(a)) : list.slice().sort((a, b) => b.dist - a.dist); const lead = order[0];
     const ld = grpF ? grpF.groupD : lead ? lead.dist : 0;
@@ -421,6 +435,20 @@ Verrouillé pendant la séance.">Mode</span>
     sess = { state: 'idle', startAt: 0, pausedElapsed: 0 };
     renderStatic(true); publish(true); updateButtons(); render();
   }
+  // Sortie libre : pas d'intervalles, chacun roule à son rythme, la résistance suit la pente (côté athlète)
+  const FREE_DUR = 4 * 3600;
+  function startFree() {
+    if (!canChange()) return;
+    raw = null; isSample = false;
+    W = { name: 'Sortie libre', free: true, total: FREE_DUR, segments: [{ start: 0, dur: FREE_DUR, p0: null, p1: null, cad: null, label: 'Sortie libre' }] };
+    $('emptyState').hidden = true; $('mainSec').hidden = view === 'course'; $('profileSec').hidden = true;
+    if (cProfile) requestAnimationFrame(() => cProfile.set(W));
+    sess = { state: 'idle', startAt: 0, pausedElapsed: 0 };
+    renderStatic(true); publish(true); updateButtons(); render();
+    if (!perso) setView('course'); // la carte est la vue naturelle d'une sortie libre (Séance reste disponible)
+  }
+  $('freeBtn').addEventListener('click', startFree);
+  $('freeBtn2').addEventListener('click', startFree);
   async function loadFile(file) {
     if (!canChange()) return;
     try { load(Workout.parseWorkout(file.name, new Uint8Array(await file.arrayBuffer())), false); }
@@ -430,6 +458,7 @@ Verrouillé pendant la séance.">Mode</span>
   function showNotice(html, isError) { $('notices').innerHTML = `<div class="notice${isError ? ' error' : ''}">${html}</div>`; }
 
   function renderChips() {
+    if (W.free) { $('chips').innerHTML = '<span class="chip">Sans séance imposée</span><span class="chip">Résistance selon la pente</span>'; return; }
     const st = Workout.stats(raw, refFtp);
     const chips = [fmt(W.total), `${W.segments.length} intervalles`];
     if (st.IF) chips.push(`IF ${st.IF.toFixed(2).replace('.', ',')}`, `≈ ${Math.round(st.TSS)} TSS`);
@@ -439,7 +468,7 @@ Verrouillé pendant la séance.">Mode</span>
     $('wname').textContent = W.name;
     renderChips();
     if (withNotice) {
-      if (raw.unit === 'W' && !raw.refFtp) {
+      if (raw && raw.unit === 'W' && !raw.refFtp) {
         showNotice(`Ce fichier est en <strong>watts</strong>, pas en % de FTP. FTP utilisée pour le créer :
           <input id="refFtp" type="number" min="80" max="600" value="${refFtp}" aria-label="FTP de référence en watts"> W
           <span class="hint">Les % affichés en dépendent. Plus simple : exportez plutôt la séance en <strong>.zwo</strong>, déjà en % de FTP.</span>`);
@@ -506,7 +535,7 @@ Verrouillé pendant la séance.">Mode</span>
       $('mGroup').title = 'Mode Groupe|Tout le monde roule ensemble en peloton. La vitesse vient des watts moyens du groupe et de la pente.' + L;
     }
     $('setHint').textContent = $('mapSel').disabled ? 'Parcours et mode verrouillés pendant la séance · la vue se change quand tu veux.' : 'Course : chacun avance selon ses watts · Groupe : tout le monde ensemble, vitesse selon les watts moyens.';
-    const lock = !canChange(); $('importBtn').style.opacity = lock ? 0.45 : 1; $('file').disabled = lock;
+    const lock = !canChange(); $('importBtn').style.opacity = lock ? 0.45 : 1; $('file').disabled = lock; $('freeBtn').disabled = lock;
     $('stateTag').hidden = sess.state !== 'paused';
   }
 
@@ -524,7 +553,12 @@ Verrouillé pendant la séance.">Mode</span>
     const cur = UI.pctAt(W, started ? t : s.start);
     const z = zoneOf(segAvg(s));
     $('nowPanel').style.setProperty('--zc', zVar(z));
-    if (done) {
+    if (W.free && !done) {
+      $('nowLabel').textContent = started ? 'Sortie libre en cours' : 'Sortie libre'; $('nowIdx').textContent = '';
+      $('pct').textContent = 'Libre'; $('remainLabel').textContent = 'Temps écoulé'; $('remain').textContent = fmt(t); $('remain').classList.remove('hot');
+      $('sub').innerHTML = '<span class="zone">Sortie libre</span><span>Chacun roule à son rythme</span><span>La résistance suit la pente du parcours</span>';
+      $('ibar').style.width = '0%'; $('nowPanel').style.setProperty('--zc', 'var(--z2)');
+    } else if (done) {
       $('nowLabel').textContent = 'Séance terminée'; $('nowIdx').textContent = '';
       $('pct').textContent = 'Bravo !'; $('remain').textContent = fmt(W.total); $('remainLabel').textContent = 'Durée totale';
       $('remain').classList.remove('hot'); $('sub').innerHTML = '<span>Bonne récupération à tous.</span>';
@@ -542,11 +576,11 @@ Verrouillé pendant la séance.">Mode</span>
       $('sub').innerHTML = bits.join(''); $('ibar').style.width = `${(into / s.dur) * 100}%`;
     }
     const nx = done ? [] : W.segments.slice(i + 1, i + 5);
-    $('nextList').innerHTML = nx.length ? nx.map((n, k) => {
+    $('nextList').innerHTML = W.free && !done ? `<li style="--zc:var(--z2)"><span class="sw"></span><div><div class="n">Pas d'intervalles</div><div class="d">Roulez à votre rythme. « Pause » ou « Recommencer » pour arrêter.</div></div><span class="t"></span></li>` : nx.length ? nx.map((n, k) => {
       const when = k === 0 ? rem : n.start - (started ? t : 0);
       return `<li style="--zc:${zVar(zoneOf(segAvg(n)))}"><span class="sw"></span><div><div class="n">${pctText(n)}</div><div class="d">${escapeHtml(segLabel(n))}${n.cad ? ` · ${n.cad} rpm` : ''} · dans ${fmt(when)}</div></div><span class="t">${fmt(n.dur)}</span></li>`;
     }).join('') : `<li style="--zc:var(--z3)"><span class="sw"></span><div><div class="n">Fin</div><div class="d">${done ? 'Séance terminée' : 'Dernier intervalle'}</div></div><span class="t"></span></li>`;
-    $('elapsed').textContent = fmt(t); $('left').textContent = fmt(W.total - t);
+    $('elapsed').textContent = fmt(t); $('left').textContent = W.free ? '–' : fmt(W.total - t);
     intervalBeeps(i, rem, sess.state === 'running' && started, W.segments.length);
     stepGroup(sess.state === 'running' && started && !done);
     if (view === 'course' && courseView) renderCourse({ t, i, s, rem, cur, z, started, done, moving: sess.state === 'running' && started });

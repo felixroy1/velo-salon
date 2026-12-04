@@ -195,3 +195,8 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .tip::before { content: ''; position: absolute; left: var(--ax, 50%); top: -6px; width: 10px; height: 10px; margin-left: -5px;
   background: inherit; border-left: inherit; border-top: inherit; transform: rotate(45deg); }
 .tip.above::before { top: auto; bottom: -6px; transform: rotate(225deg); }
+/* sortie libre : message à la place du graphique de séance */
+.course .c-freemsg { display: none; }
+.course.free-ride .c-prof .chartwrap { display: none; }
+.course.free-ride .c-freemsg { display: grid; align-content: center; gap: 6px; height: 120px; padding: 0 4px; color: #b4c2d0; font-size: 15px; line-height: 1.4; }
+.course.free-ride .c-freemsg b { font: 700 26px/1 var(--display); color: #8fd19e; letter-spacing: .02em; text-transform: uppercase; }

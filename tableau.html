@@ -110,7 +110,7 @@
       Net.on(Net.room(key) + '/riders', (v) => { riders = v || {}; draw(); });
       Net.on(Net.room(key) + '/session', (v) => {
         sess = v;
-        if (v && v.workout) { const s = v.workout.segments; W = { total: v.workout.total, segments: (Array.isArray(s) ? s : Object.values(s)).map((x) => Object.assign({ p0: null, p1: null }, x, { p1: x.p1 ?? x.p0 ?? null })) }; }
+        if (v && v.workout) { const s = v.workout.segments; W = { total: v.workout.total, free: !!v.workout.free, segments: (Array.isArray(s) ? s : Object.values(s)).map((x) => Object.assign({ p0: null, p1: null }, x, { p1: x.p1 ?? x.p0 ?? null })) }; }
       });
     } catch (e) {
       $('msg').innerHTML = `<div class="notice error">${escapeHtml(e.message)}</div>`;
@@ -127,7 +127,8 @@
       const i = UI.segIndexAt(W, Math.min(t, W.total - 0.001)); const s = W.segments[i];
       const p = UI.pctAt(W, started ? t : s.start);
       const st = sess.state === 'done' ? 'Séance terminée' : sess.state === 'paused' ? 'En pause' : cd > 0 ? `Départ dans ${Math.ceil(cd)}` : started ? 'En cours' : 'Pas encore démarrée';
-      $('now').innerHTML = `<span class="label">${st}</span><span>Intervalle <b>${p == null ? 'libre' : r100(p) + ' %'}</b></span><span>reste <b>${fmt(started ? s.start + s.dur - t : s.dur)}</b></span><span>écoulé <b>${fmt(t)}</b> / ${fmt(W.total)}</span>`;
+      if (W.free) $('now').innerHTML = `<span class="label">${sess.state === 'done' ? 'Sortie terminée' : st}</span><span>Sortie libre</span><span>écoulé <b>${fmt(t)}</b></span>`;
+      else $('now').innerHTML = `<span class="label">${st}</span><span>Intervalle <b>${p == null ? 'libre' : r100(p) + ' %'}</b></span><span>reste <b>${fmt(started ? s.start + s.dur - t : s.dur)}</b></span><span>écoulé <b>${fmt(t)}</b> / ${fmt(W.total)}</span>`;
     } else $('now').textContent = 'En attente de la séance…';
 
     const list = Object.entries(riders).map(([uid, r]) => Object.assign({ uid }, r)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr'));
