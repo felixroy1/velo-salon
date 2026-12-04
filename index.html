@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261204">
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 980px; margin: 0 auto; display: grid; gap: 28px; padding-top: clamp(8px, 5vh, 56px); }
@@ -111,7 +111,7 @@
 <div class="app">
  <div class="maincol">
   <header class="hero">
-    <a class="brand" href="./"><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
+    <a class="brand" href="./" title="Accueil|Retour à la page d'accueil de Vélo Salon."><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
     <h1>Rouler ensemble, chacun chez soi</h1>
     <p>Fais ta séance de home trainer directement sur ce site, en groupe avec le club pendant l'appel Google Meet : même départ, mêmes intervalles, et ta résistance réglée automatiquement selon ta FTP. Aucune autre appli à installer.</p>
     <div class="apps"><span class="chip">Cibles en watts selon ta FTP</span><span class="chip">Mode ERG ou libre</span><span class="chip">Départ 3-2-1 synchronisé</span><span class="chip">Ceinture cardio et capteurs</span><span class="chip">Classement des heures</span></div>
@@ -127,7 +127,7 @@
       </div>
       <form id="reclaimForm" class="reclaim" hidden>
         <label class="field"><span>Code hôte</span>
-          <span class="row"><input type="text" id="hostCode" maxlength="9" placeholder="XXXX-XXXX" autocomplete="off" required><button class="primary" type="submit">Reprendre</button></span>
+          <span class="row"><input type="text" id="hostCode" maxlength="9" placeholder="XXXX-XXXX" autocomplete="off" required title="Code hôte|Le code secret reçu à la création de ta salle (XXXX-XXXX)."><button class="primary" type="submit" title="Reprendre|Rouvre ta salle avec ton code hôte.">Reprendre</button></span>
         </label>
         <span class="hint">Le code hôte est affiché dans la fenêtre « Inviter les athlètes » et dans le tableau des watts de ta salle. Code perdu ? Crée une nouvelle salle.</span>
       </form>
@@ -136,8 +136,8 @@
       <h2>Rejoindre une séance</h2>
       <p>Entre le code de la salle donné par l'hôte. Le PIN et ton prénom te seront demandés juste après.</p>
       <form class="row" id="joinForm">
-        <input type="text" id="code" maxlength="8" placeholder="Code" aria-label="Code de la salle" required>
-        <button class="primary" type="submit">Rejoindre</button>
+        <input type="text" id="code" maxlength="8" placeholder="Code" aria-label="Code de la salle" required title="Code de la salle|Les 5 lettres données par l'hôte.">
+        <button class="primary" type="submit" title="Rejoindre|Entre le code de la salle donné par l'hôte.">Rejoindre</button>
       </form>
       <ul class="steps">
         <li>Ordinateur ou Android : Chrome ou Edge</li>
@@ -175,10 +175,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js"></script>
-<script src="net.js"></script>
-<script src="tips.js"></script>
-<script src="map.js"></script>
+<script src="config.js?v=20261204"></script>
+<script src="net.js?v=20261204"></script>
+<script src="tips.js?v=20261204"></script>
+<script src="map.js?v=20261204"></script>
 <script>
 (function () {
   'use strict';
@@ -220,7 +220,7 @@
   // ---------- Meilleurs temps par parcours
   let recCourse = 'valdespins', recUnsub = null;
   const hms = (t) => { t = Math.round(t); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s2 = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s2).padStart(2, '0'); };
-  document.getElementById('recTabs').innerHTML = Course.list().map((c) => `<button data-c="${c.id}" aria-pressed="${c.id === recCourse}">${esc(c.name.replace(/^Boucle (du |de )?/, ''))} · ${c.km} km</button>`).join('');
+  document.getElementById('recTabs').innerHTML = Course.list().map((c) => `<button data-c="${c.id}" title="${esc(c.name)}|Meilleurs temps au tour sur ce parcours." aria-pressed="${c.id === recCourse}">${esc(c.name.replace(/^Boucle (du |de )?/, ''))} · ${c.km} km</button>`).join('');
   function showRecords(v) {
     const C = Course.get(recCourse); const el = document.getElementById('recRanks');
     const list = Object.entries(v || {}).map(([k, x]) => Object.assign({ k }, x)).filter((x) => x.time > 0).sort((a, b) => a.time - b.time);

@@ -3,7 +3,7 @@
    ou au focus clavier. Les title ajoutés ou changés plus tard (par le code) sont pris en compte. */
 (function () {
   'use strict';
-  if (!window.matchMedia || !matchMedia('(hover: hover)').matches) return; // tactile : pas de survol
+  if (!window.matchMedia || !matchMedia('(any-hover: hover)').matches) return; // tactile : pas de survol
   const ATTR = 'data-tip';
   const adopt = (el) => { const t = el.getAttribute('title'); if (t) { el.setAttribute(ATTR, t); el.removeAttribute('title'); if (el === cur) show(el, true); } };
   const scan = (root) => { if (root.nodeType !== 1) return; if (root.hasAttribute('title')) adopt(root); root.querySelectorAll('[title]').forEach(adopt); };

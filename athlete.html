@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261204">
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
@@ -126,7 +126,7 @@ form { display: grid; gap: 14px; }
 <body>
 <div class="app">
   <header class="top">
-    <a class="brand" href="./"><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
+    <a class="brand" href="./" title="Accueil|Retour à la page d'accueil de Vélo Salon."><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
     <div class="who" id="who" hidden>
       <span class="chip" id="whoRoom"></span><span class="chip" id="whoName"></span><span class="chip" id="whoMode"></span>
     </div>
@@ -138,10 +138,10 @@ form { display: grid; gap: 14px; }
     <p class="lead">Entre le code de la salle et le PIN que l'hôte a mis dans le chat.</p>
     <form id="joinForm" class="panel" autocomplete="off">
       <div class="row2">
-        <label class="field"><span>Code de la salle</span><input type="text" id="fCode" maxlength="8" required style="text-transform:uppercase; letter-spacing:.1em"></label>
-        <label class="field"><span>PIN</span><input type="tel" id="fPin" inputmode="numeric" maxlength="8" required style="letter-spacing:.2em"></label>
+        <label class="field"><span>Code de la salle</span><input type="text" id="fCode" maxlength="8" required style="text-transform:uppercase; letter-spacing:.1em" title="Code de la salle|Les 5 lettres données par l'hôte."></label>
+        <label class="field"><span>PIN</span><input type="tel" id="fPin" inputmode="numeric" maxlength="8" required style="letter-spacing:.2em" title="PIN|Les 4 chiffres donnés par l'hôte."></label>
       </div>
-      <label class="field"><span>Ton prénom et l'initiale de ton nom</span><input type="text" id="fName" maxlength="30" required placeholder="Ex. Julie T."><span class="hint">Écris-le toujours de la même façon : il sert au classement des heures d'entraînement sur l'accueil.</span></label>
+      <label class="field"><span>Ton prénom et l'initiale de ton nom</span><input type="text" id="fName" maxlength="30" required placeholder="Ex. Julie T." title="Ton nom|Prénom et initiale du nom : c'est ce qui s'affiche dans les classements."><span class="hint">Écris-le toujours de la même façon : il sert au classement des heures d'entraînement sur l'accueil.</span></label>
       <p class="err" id="joinErr" hidden></p>
       <button class="primary" type="submit" id="joinBtn" title="Entrer dans la salle|Rejoins la séance avec le code et le PIN donnés par l'hôte.">Entrer dans la salle</button>
     </form>
@@ -151,7 +151,7 @@ form { display: grid; gap: 14px; }
   <section class="screen" id="sMode" hidden>
     <h1>Comment roules-tu aujourd'hui ?</h1>
     <div class="modes">
-      <button class="mode wip" id="mRead" aria-pressed="false" type="button" disabled aria-disabled="true">
+      <button class="mode wip" id="mRead" aria-pressed="false" type="button" disabled aria-disabled="true" title="En construction|Rouler sur une autre appli (Zwift, etc.) et envoyer tes watts ici : pas encore disponible.">
         <span class="badge"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg> En construction · indisponible</span>
         <strong>J'utilise déjà une appli</strong>
         <span>Zwift, MyWhoosh, Rouvy, TrainingPeaks Virtual… Pas disponible pour l'instant : la plupart des home trainers n'acceptent qu'une seule connexion à la fois. En attendant, choisis « M'entraîner sur ce site ».</span>
@@ -162,11 +162,11 @@ form { display: grid; gap: 14px; }
       </button>
     </div>
     <div class="panel ftpbox narrow" id="ftpBox" hidden>
-      <label class="field"><span>Ta FTP (watts)</span><input type="number" id="fFtp" min="60" max="600" inputmode="numeric" placeholder="Ex. 230"></label>
+      <label class="field"><span>Ta FTP (watts)</span><input type="number" id="fFtp" min="60" max="600" inputmode="numeric" placeholder="Ex. 230" title="FTP|Ta puissance au seuil, en watts. Les cibles de la séance en dépendent."></label>
       <span class="hint">Tu ne la connais pas ? Mets une estimation, tu pourras ajuster l'intensité pendant la séance.</span>
     </div>
     <p class="err" id="modeErr" hidden></p>
-    <div class="actions narrow"><button class="primary" id="modeNext" disabled>Continuer</button></div>
+    <div class="actions narrow"><button class="primary" id="modeNext" disabled title="Continuer|Passe à la connexion du home trainer.">Continuer</button></div>
   </section>
 
   <!-- 3. Connexion du home trainer -->
@@ -180,7 +180,7 @@ form { display: grid; gap: 14px; }
       </div>
       <p id="appleTxt">Safari et Chrome sur iPhone/iPad ne permettent pas le Bluetooth. Installe l'appli gratuite <strong>Bluefy</strong> (un navigateur), puis ouvre ce même lien dedans pour connecter ton home trainer.</p>
       <ol>
-        <li>Installe <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener">Bluefy sur l'App Store</a>.</li>
+        <li>Installe <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener" title="Bluefy|Navigateur gratuit qui permet le Bluetooth sur iPad et iPhone.">Bluefy sur l'App Store</a>.</li>
         <li>Copie le lien de cette page : <button class="link" id="copyHere" type="button" title="Copier le lien|Pour ouvrir cette page dans Bluefy sur iPad ou iPhone.">Copier le lien</button></li>
         <li>Ouvre Bluefy, colle le lien dans la barre d'adresse et rejoins la séance.</li>
       </ol>
@@ -223,18 +223,18 @@ form { display: grid; gap: 14px; }
           <button id="cErg" aria-pressed="true" title="ERG|La page règle la résistance pour que tu tiennes la puissance cible, peu importe ta cadence.">ERG</button><button id="cFree" aria-pressed="false" title="Libre|Tu gères toi-même ta puissance. Tu peux régler une pente avec − et +.">Libre</button>
         </div>
         <span id="slopeBox" class="stepper" hidden>
-          <span class="label">Pente</span>
+          <span class="label" title="Pente|En mode Libre, simule une montée ou une descente : la résistance change.">Pente</span>
           <button id="sMinus" aria-label="Baisser la pente de 1 %" title="Pente −1 %|Rend le pédalage plus facile.">−</button>
           <output id="sVal">0 %</output>
           <button id="sPlus" aria-label="Augmenter la pente de 1 %" title="Pente +1 %|Rend le pédalage plus difficile.">+</button>
         </span>
         <label class="stepper" title="Ta FTP utilisée pour calculer les cibles. Tape un nouveau chiffre puis Entrée.">
-          <span class="label">FTP</span>
+          <span class="label" title="FTP|Ta puissance au seuil, en watts. Les cibles de la séance en dépendent.">FTP</span>
           <input type="number" id="ftpLive" min="60" max="600" inputmode="numeric" aria-label="FTP en watts" title="FTP|Ta FTP en watts : toutes les cibles de la séance en dépendent.">
           <span class="hint">W</span>
         </label>
         <span class="stepper" title="Fait monter ou descendre ta FTP par pas de 5 %">
-          <span class="label">Intensité</span>
+          <span class="label" title="Intensité|Rends toute la séance plus facile ou plus difficile, par paliers de 5 %.">Intensité</span>
           <button id="iMinus" aria-label="Baisser l'intensité de 5 %" title="Intensité −5 %|Baisse toutes tes cibles de 5 % (change ta FTP).">−</button>
           <output id="iVal">100 %</output>
           <button id="iPlus" aria-label="Augmenter l'intensité de 5 %" title="Intensité +5 %|Monte toutes tes cibles de 5 % (change ta FTP).">+</button>
@@ -306,7 +306,7 @@ form { display: grid; gap: 14px; }
     </div>
 
     <div class="panel sensors">
-      <span class="label">Capteurs (facultatif)</span>
+      <span class="label" title="Capteurs|Cardio, capteur de puissance ou de cadence en Bluetooth. Facultatif.">Capteurs (facultatif)</span>
       <div class="srow"><span class="sname">Ceinture cardio</span><span class="sval" id="v-hr">Non connectée</span><button id="b-hr" title="Ceinture cardio|Connecte ta ceinture ou ta montre (Bluetooth) pour afficher ta fréquence cardiaque.">Connecter</button></div>
       <div class="srow"><span class="sname">Pédales / capteur de puissance</span><span class="sval" id="v-pm">Non connecté</span><button id="b-pm" title="Capteur de puissance|Utilise les watts de tes pédales ou de ton pédalier plutôt que ceux du home trainer.">Connecter</button></div>
       <div class="srow"><span class="sname">Capteur de cadence</span><span class="sval" id="v-csc">Non connecté</span><button id="b-csc" title="Capteur de cadence|Affiche ta cadence si ton home trainer ne la donne pas.">Connecter</button></div>
@@ -326,12 +326,12 @@ form { display: grid; gap: 14px; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js"></script>
-<script src="ui.js"></script>
-<script src="net.js"></script>
-<script src="tips.js"></script>
-<script src="ble.js"></script>
-<script src="map.js"></script>
+<script src="config.js?v=20261204"></script>
+<script src="ui.js?v=20261204"></script>
+<script src="net.js?v=20261204"></script>
+<script src="tips.js?v=20261204"></script>
+<script src="ble.js?v=20261204"></script>
+<script src="map.js?v=20261204"></script>
 <script>
 (function () {
   'use strict';

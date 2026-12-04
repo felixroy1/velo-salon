@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261204">
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { display: flex; flex-direction: column; gap: 14px; min-height: 100%; max-width: 1600px; margin: 0 auto; }
@@ -92,7 +92,7 @@
 <div class="app">
   <header class="top">
     <div class="ident">
-      <a class="brand" href="./"><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
+      <a class="brand" href="./" title="Accueil|Retour à la page d'accueil de Vélo Salon."><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
       <h1 class="wname" id="wname">Séance</h1>
       <div class="chips" id="chips"></div>
     </div>
@@ -120,7 +120,7 @@
   </header>
 
   <div class="roombar">
-    <span class="label">Salle</span><span class="code" id="roomCode">…</span>
+    <span class="label" title="Code de la salle|Les athlètes entrent ce code et le PIN pour te rejoindre.">Salle</span><span class="code" id="roomCode">…</span>
     <span class="chip" id="ridersChip">Connexion…</span>
     <span class="sp"></span>
     <button id="inviteBtn" disabled title="Inviter les athlètes|Copier le lien (code et PIN inclus), copier le PIN, changer le PIN ou voir ton code hôte.">Inviter les athlètes</button>
@@ -128,11 +128,13 @@
   </div>
 
   <div class="setbar">
-    <label class="label" for="mapSel">Parcours</label>
+    <label class="label" for="mapSel" title="Parcours|Le parcours affiché sur la carte de tout le monde. Verrouillé pendant la séance.">Parcours</label>
     <select id="mapSel" class="mapsel" title="Parcours|Le parcours affiché sur la carte de tout le monde. Verrouillé pendant la séance."></select>
-    <span class="label sep">Mode</span>
+    <span class="label sep" title="Mode|Course : chacun avance selon ses watts.
+Groupe : tout le monde ensemble, vitesse selon les watts moyens.
+Verrouillé pendant la séance.">Mode</span>
     <div class="seg modeseg" role="group" aria-label="Mode de la course (verrouillé pendant la séance)"><button id="mRace" aria-pressed="true" title="Mode Course|Chacun avance selon ses propres watts et la pente : le plus fort passe devant. Les meilleurs temps au tour sont enregistrés.">Course</button><button id="mGroup" aria-pressed="false" title="Mode Groupe|Tout le monde roule ensemble en peloton. La vitesse vient des watts moyens du groupe et de la pente.">Groupe</button></div>
-    <span class="label sep">Vue</span>
+    <span class="label sep" title="Vue|Ce qui s'affiche à l'écran : le graphique de la séance ou la carte. Change quand tu veux, même pendant la séance.">Vue</span>
     <div class="seg" role="group" aria-label="Vue">
       <button id="vSeance" aria-pressed="true" title="Vue Séance|Le graphique de la séance avec l'intervalle en cours. Change de vue quand tu veux, même pendant la séance.">Séance</button><button id="vCourse" aria-pressed="false" title="Vue Carte|La carte du parcours avec tous les coureurs. Change de vue quand tu veux, même pendant la séance.">Carte</button>
     </div>
@@ -140,7 +142,7 @@
   </div>
 
   <div class="persobar">
-    <span class="label">Mon entraînement</span>
+    <span class="label" title="Mon entraînement|Choisis entre la vue du groupe (à partager) et ta propre séance d'athlète.">Mon entraînement</span>
     <div class="seg" role="group" aria-label="Vue du groupe ou séance perso">
       <button id="pOff" aria-pressed="true" title="Vue du groupe|Ce que tu partages à l'écran : la séance ou la carte de tout le groupe.">Vue du groupe</button><button id="pOn" aria-pressed="false" title="Ma séance perso|Ton propre écran d'athlète : connecte ton home trainer et roule avec les autres.">Ma séance perso</button>
     </div>
@@ -157,7 +159,7 @@
     <svg class="icon big-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
     <h2>Importe la séance du jour</h2>
     <p>Fichier <strong>.zwo</strong> : dans TrainingPeaks, ouvre la séance → <em>Exporter</em> → <em>ZWO</em>. Tu peux aussi glisser le fichier n'importe où sur cette page.</p>
-    <label class="btn primary">Choisir le fichier .zwo<input type="file" id="file2" accept=".zwo,.erg,.mrc,.fit"></label>
+    <label class="btn primary" title="Choisir une séance|Fichier .zwo exporté de TrainingPeaks (Exporter → ZWO).">Choisir le fichier .zwo<input type="file" id="file2" accept=".zwo,.erg,.mrc,.fit"></label>
     <p class="hint">Les athlètes déjà connectés verront la séance apparaître dès qu'elle sera importée.</p>
   </section>
 
@@ -237,7 +239,7 @@
       <button id="copyPin" title="Copier le PIN|Copie seulement le PIN à 4 chiffres.">Copier le PIN</button>
       <button id="newPin" title="Changer le PIN|Crée un nouveau PIN : les athlètes déjà connectés sont déconnectés et l'ancien lien ne marche plus.">Changer le PIN</button>
       <button id="newRoom" title="Nouvelle salle|Crée une toute nouvelle salle (autre code, PIN et code hôte). Les athlètes présents sont déconnectés.">Nouvelle salle</button>
-      <button id="closeInv">Fermer</button>
+      <button id="closeInv" title="Fermer|Tu peux rouvrir cette fenêtre avec « Inviter les athlètes ».">Fermer</button>
     </div>
     <p class="hint" id="invMsg">La salle et le PIN restent les mêmes d'une séance à l'autre. Les athlètes peuvent aussi aller sur la page d'accueil, choisir « Rejoindre » et entrer le code. Changer le PIN ou la salle déconnecte les athlètes déjà présents et donne un nouveau code hôte. Ne montrez pas le code hôte à l'écran partagé.</p>
   </div>
@@ -249,12 +251,12 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js"></script>
-<script src="workout.js"></script>
-<script src="ui.js"></script>
-<script src="net.js"></script>
-<script src="tips.js"></script>
-<script src="map.js"></script>
+<script src="config.js?v=20261204"></script>
+<script src="workout.js?v=20261204"></script>
+<script src="ui.js?v=20261204"></script>
+<script src="net.js?v=20261204"></script>
+<script src="tips.js?v=20261204"></script>
+<script src="map.js?v=20261204"></script>
 <script>
 (function () {
   'use strict';
