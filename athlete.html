@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261204b">
+<link rel="stylesheet" href="style.css?v=20261204c">
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
@@ -150,19 +150,9 @@ form { display: grid; gap: 14px; }
 
   <!-- 2. Choix du mode -->
   <section class="screen" id="sMode" hidden>
-    <h1>Comment roules-tu aujourd'hui ?</h1>
-    <div class="modes">
-      <button class="mode wip" id="mRead" aria-pressed="false" type="button" disabled aria-disabled="true" title="En construction|Rouler sur une autre appli (Zwift, etc.) et envoyer tes watts ici : pas encore disponible.">
-        <span class="badge"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg> En construction · indisponible</span>
-        <strong>J'utilise déjà une appli</strong>
-        <span>Zwift, MyWhoosh, Rouvy, TrainingPeaks Virtual… Pas disponible pour l'instant : la plupart des home trainers n'acceptent qu'une seule connexion à la fois. En attendant, choisis « M'entraîner sur ce site ».</span>
-      </button>
-      <button class="mode" id="mErg" aria-pressed="false" type="button" title="M'entraîner sur ce site|La page pilote ton home trainer (ERG ou libre) et suit la séance de l'hôte.">
-        <strong>M'entraîner sur ce site</strong>
-        <span>Tu fais ta séance directement ici, pas besoin d'autre appli. Tu vois tes cibles en watts selon ta FTP, et la page règle la résistance de ton home trainer (ERG) ou te laisse gérer avec tes vitesses (libre).</span>
-      </button>
-    </div>
-    <div class="panel ftpbox narrow" id="ftpBox" hidden>
+    <div class="narrow" style="display:grid;gap:10px"><h1>Ta FTP</h1>
+    <p class="lead">Tu fais ta séance directement ici : la page règle la résistance de ton home trainer selon ta FTP (ERG) ou te laisse gérer avec tes vitesses (libre).</p></div>
+    <div class="panel ftpbox narrow" id="ftpBox">
       <label class="field"><span>Ta FTP (watts)</span><input type="number" id="fFtp" min="60" max="600" inputmode="numeric" placeholder="Ex. 230" title="FTP|Ta puissance au seuil, en watts. Les cibles de la séance en dépendent."></label>
       <span class="hint">Tu ne la connais pas ? Mets une estimation, tu pourras ajuster l'intensité pendant la séance.</span>
     </div>
@@ -194,7 +184,7 @@ form { display: grid; gap: 14px; }
       <div class="actions">
         <button class="link" id="simBtn" title="Simulateur|Essaie la page sans vélo : des watts sont simulés.">Tester sans vélo (simulateur)</button>
         <button class="link" id="skipBtn" title="Continuer sans connexion|Suis la séance sans home trainer (aucun watt envoyé).">Continuer sans connexion</button>
-        <button class="link" id="backMode" title="Changer de mode|Revenir au choix du mode.">Changer de mode</button>
+        <button class="link" id="backMode" title="Retour|Revenir à l'écran de la FTP.">Retour</button>
       </div>
     </div>
   </section>
@@ -316,7 +306,7 @@ form { display: grid; gap: 14px; }
 
     <div class="actions">
       <button id="soundBtn" title="Son|Bips de fin d'intervalle et décompte 3-2-1."></button>
-      <button id="changeMode" title="Changer de mode|Revenir au choix du mode.">Changer de mode</button>
+      <button id="changeMode" title="Retour|Revenir à l'écran de la FTP.">Changer ma FTP</button>
       <button id="leave" title="Quitter la salle|Déconnecte ton home trainer et quitte la séance.">Quitter la salle</button>
     </div>
   </section>
@@ -327,12 +317,12 @@ form { display: grid; gap: 14px; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261204b"></script>
-<script src="ui.js?v=20261204b"></script>
-<script src="net.js?v=20261204b"></script>
-<script src="tips.js?v=20261204b"></script>
-<script src="ble.js?v=20261204b"></script>
-<script src="map.js?v=20261204b"></script>
+<script src="config.js?v=20261204c"></script>
+<script src="ui.js?v=20261204c"></script>
+<script src="net.js?v=20261204c"></script>
+<script src="tips.js?v=20261204c"></script>
+<script src="ble.js?v=20261204c"></script>
+<script src="map.js?v=20261204c"></script>
 <script>
 (function () {
   'use strict';
@@ -345,8 +335,7 @@ form { display: grid; gap: 14px; }
   // ---------- État
   let me = store.json('athlete') || {};           // { name, ftp, mode, intensity }
   let room = null, sess = null, W = null, unsubSess = null;
-  const READ_ENABLED = false;                      // mode « avec appli » en construction : désactivé pour l'instant
-  let mode = me.mode === 'read' && !READ_ENABLED ? null : me.mode || null; // 'read' | 'erg'
+  let mode = 'erg'; // un seul mode : s'entraîner sur ce site (le mode « avec une autre appli » a été retiré)
   let trainer = null, connecting = false, skipped = false, manualOff = false;
   let noControl = false, failedTrainer = null; // noControl : home trainer lu mais pas pilotable
   const lowW = () => Math.round((me.ftp || 150) * 0.4);
@@ -529,13 +518,10 @@ form { display: grid; gap: 14px; }
     selectMode(mode);
   }
   function selectMode(m) {
-    mode = m;
-    $('mRead').setAttribute('aria-pressed', String(m === 'read')); $('mErg').setAttribute('aria-pressed', String(m === 'erg'));
-    $('ftpBox').hidden = m !== 'erg'; $('modeNext').disabled = !m; $('modeErr').hidden = true;
-    if (m === 'erg') setTimeout(() => $('fFtp').focus(), 50);
+    mode = 'erg';
+    $('modeNext').disabled = false; $('modeErr').hidden = true;
+    setTimeout(() => $('fFtp').focus(), 50);
   }
-  $('mRead').addEventListener('click', () => { if (READ_ENABLED) selectMode('read'); });
-  $('mErg').addEventListener('click', () => selectMode('erg'));
   $('modeNext').addEventListener('click', () => {
     if (mode === 'erg') {
       const f = Number($('fFtp').value);
@@ -621,7 +607,6 @@ form { display: grid; gap: 14px; }
       try { await failedTrainer.reconnect('read'); trainer = failedTrainer; trainer.onDisconnect = () => { render(); }; noControl = true; manualOff = false; goRide(); }
       catch (err) { handleConnectError(err); }
     };
-    const tr = $('toRead'); if (tr) tr.onclick = () => { mode = 'read'; saveMe(); updateWho(); goConnect(); };
   }
   // tous les appareils Bluetooth à proximité : certains home trainers n'annoncent pas leur type et seraient sinon absents de la liste
   $('connectBtn').addEventListener('click', () => connect(false, true));
