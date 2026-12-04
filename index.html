@@ -109,6 +109,33 @@
   .ranks .dt { display: none; }
   .ranks .hrs { font-size: 22px; }
 }
+/* ---- Style sobre : pas de cartes, des sections séparées par de fines lignes ---- */
+.choice, .board { padding: 0; background: none; border: none; border-radius: 0; box-shadow: none; overflow: visible; }
+.choice::before { display: none; }
+.choices { gap: 28px 40px; }
+.choice h2 { font-size: 28px; }
+.ranks { gap: 0; }
+.ranks li { background: none; border-radius: 0; border-bottom: 1px solid var(--line); padding: 10px 2px; }
+.ranks li.empty { border-bottom: none; }
+.ranks li.me { outline: none; background: var(--surface-2); }
+#board { border-top: 1px solid var(--line); padding-top: 18px; }
+@media (min-width: 700px) {
+  .choices { grid-template-columns: 1fr 1fr; }
+  .choice + .choice { border-left: 1px solid var(--line); padding-left: 40px; }
+}
+@media (min-width: 1000px) {
+  .choice { padding: 0; }
+  .sidecol { border-left: 1px solid var(--line); padding-left: 36px; gap: 18px; }
+  .sidecol .board { padding: 0; }
+  .sidecol #board { padding-top: 18px; }
+  .maincol { padding-right: 20px; }
+}
+@media (max-width: 999px) {
+  .sidecol { border-top: 1px solid var(--line); padding-top: 20px; }
+  #board { border-top: none; padding-top: 0; }
+}
+@media (max-width: 600px) { .choice { padding: 0; } .board { padding: 0; } }
+@media (max-width: 699px) { .choice + .choice { border-top: 1px solid var(--line); padding-top: 24px; } }
 </style>
 </head>
 <body>
@@ -117,12 +144,10 @@
   <header class="hero">
     <a class="brand" href="./" title="Accueil|Retour à la page d'accueil de Vélo Salon."><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
     <h1>Rouler ensemble, chacun chez soi</h1>
-    <p>Fais ta séance de home trainer directement sur ce site, en groupe avec le club pendant l'appel Google Meet : même départ, mêmes intervalles, et ta résistance réglée automatiquement selon ta FTP. Aucune autre appli à installer.</p>
-    <div class="apps"><span class="chip">Cibles en watts selon ta FTP</span><span class="chip">Mode ERG ou libre</span><span class="chip">Départ 3-2-1 synchronisé</span><span class="chip">Ceinture cardio et capteurs</span><span class="chip">Classement des heures</span></div>
   </header>
 
   <section class="choices">
-    <div class="choice" style="--c: var(--accent)">
+    <div class="choice">
       <h2>Animer une séance</h2>
       <p>Tu importes ta séance au format <strong>.zwo</strong> (dans TrainingPeaks : la séance → Exporter → ZWO), tu partages ton écran dans Meet et tu donnes le lien et le PIN aux athlètes.</p>
       <div class="two">
@@ -136,7 +161,7 @@
         <span class="hint">Le code hôte est affiché dans la fenêtre « Inviter les athlètes » et dans le tableau des watts de ta salle. Code perdu ? Crée une nouvelle salle.</span>
       </form>
     </div>
-    <div class="choice" style="--c: var(--brand2)">
+    <div class="choice">
       <h2>Rejoindre une séance</h2>
       <p>Entre le code de la salle donné par l'hôte. Le PIN et ton prénom te seront demandés juste après.</p>
       <form class="row" id="joinForm">
