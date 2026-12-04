@@ -53,12 +53,12 @@
   </header>
   <div class="tools">
     <span class="hint" id="roomInfo"></span>
-    <span class="hint" id="hostBox" hidden>· Code hôte <b id="hostCode">••••-••••</b> <button class="link" id="showHost">Afficher</button></span>
+    <span class="hint" id="hostBox" hidden>· Code hôte <b id="hostCode">••••-••••</b> <button class="link" id="showHost" title="Code hôte|Le code secret pour reprendre ta salle depuis un autre appareil. Ne le partage pas.">Afficher</button></span>
     <span class="sp"></span>
     <div class="seg" role="group" aria-label="Unité affichée">
-      <button id="uW" aria-pressed="true">Watts</button><button id="uP" aria-pressed="false">% FTP</button>
+      <button id="uW" aria-pressed="true" title="Watts|Puissance affichée en watts.">Watts</button><button id="uP" aria-pressed="false" title="% FTP|Puissance en pourcentage de la FTP de chacun.">% FTP</button>
     </div>
-    <button id="fsBtn">
+    <button id="fsBtn" title="Plein écran|Touche Échap pour sortir.">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
       <span id="fsTxt">Plein écran</span>
     </button>
@@ -74,6 +74,7 @@
 <script src="config.js"></script>
 <script src="ui.js"></script>
 <script src="net.js"></script>
+<script src="tips.js"></script>
 <script>
 (function () {
   'use strict';
