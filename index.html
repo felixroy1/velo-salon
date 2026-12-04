@@ -11,11 +11,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261204c">
+<link rel="stylesheet" href="style.css?v=20261204d">
+<script src="theme.js?v=20261204d"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 980px; margin: 0 auto; display: grid; gap: 28px; padding-top: clamp(8px, 5vh, 56px); }
 .hero { display: grid; gap: 10px; }
+.corner { position: absolute; top: 16px; right: 16px; z-index: 5; }
 .hero h1 { font-size: clamp(40px, 8vw, 76px); line-height: 1; }
 .hero .brand img { height: 72px; }
 .hero .brand b { font-size: 22px; }
@@ -139,6 +141,7 @@
 </style>
 </head>
 <body>
+<button class="theme-btn corner" data-theme-toggle type="button" aria-label="Thème"></button>
 <div class="app">
  <div class="maincol">
   <header class="hero">
@@ -157,12 +160,12 @@
         <label class="field"><span>Code hôte</span>
           <span class="row"><input type="text" id="hostCode" maxlength="9" placeholder="XXXX-XXXX" autocomplete="off" required title="Code hôte|Le code secret reçu à la création de ta salle (XXXX-XXXX)."><button class="primary" type="submit" title="Reprendre|Rouvre ta salle avec ton code hôte.">Reprendre</button></span>
         </label>
-        <span class="hint">Le code hôte est affiché dans la fenêtre « Inviter les athlètes » et dans le tableau des watts de ta salle. Code perdu ? Crée une nouvelle salle.</span>
+        <span class="hint">Tu trouves le code hôte dans la fenêtre « Inviter les athlètes » et dans le tableau des watts. Code perdu ? Crée une nouvelle salle.</span>
       </form>
     </div>
     <div class="choice">
       <h2>Rejoindre une séance</h2>
-      <p>Entre le code de la salle donné par l'hôte. Le PIN et ton prénom te seront demandés juste après.</p>
+      <p>Entre le code de la salle donné par l'hôte. La page te demande ensuite le PIN et ton prénom.</p>
       <form class="row" id="joinForm">
         <input type="text" id="code" maxlength="8" placeholder="Code" aria-label="Code de la salle" required title="Code de la salle|Les 5 lettres données par l'hôte.">
         <button class="primary" type="submit" title="Rejoindre|Entre le code de la salle donné par l'hôte.">Rejoindre</button>
@@ -184,7 +187,7 @@
       <h2>Meilleurs temps par parcours</h2>
       <div class="seg" role="group" aria-label="Parcours" id="recTabs"></div>
     </div>
-    <p class="hint">Meilleur tour complet de chaque athlète, fait en mode Course (chacun selon ses propres watts).</p>
+    <p class="hint">Meilleur tour complet de chaque athlète en mode Course, calculé avec ses propres watts.</p>
     <ol class="ranks" id="recRanks"><li class="empty">Chargement…</li></ol>
   </section>
 
@@ -203,10 +206,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261204c"></script>
-<script src="net.js?v=20261204c"></script>
-<script src="tips.js?v=20261204c"></script>
-<script src="map.js?v=20261204c"></script>
+<script src="config.js?v=20261204d"></script>
+<script src="net.js?v=20261204d"></script>
+<script src="tips.js?v=20261204d"></script>
+<script src="map.js?v=20261204d"></script>
 <script>
 (function () {
   'use strict';
@@ -227,7 +230,7 @@
   function showRanks(v) {
     const list = Object.entries(v || {}).map(([k, x]) => Object.assign({ k }, x)).filter((x) => x.seconds >= 60).sort((a, b) => b.seconds - a.seconds);
     const el = document.getElementById('ranks');
-    if (!list.length) { el.innerHTML = `<li class="empty">${period === 'total' ? 'Personne pour l’instant : la première séance de groupe lancera le classement.' : 'Pas encore d’heures ce mois-ci.'}</li>`; return; }
+    if (!list.length) { el.innerHTML = `<li class="empty">${period === 'total' ? 'Personne pour l’instant. Le classement démarre à la première séance de groupe.' : 'Pas encore d’heures ce mois-ci.'}</li>`; return; }
     const top = list.slice(0, 20); const mine = list.findIndex((x) => x.k === myKey);
     const row = (x, i) => `<li class="${i < 3 ? 'top' : ''}${x.k === myKey ? ' me' : ''}"><span class="pos">${i + 1}</span><span class="nm">${esc(x.name)}<small>${x.sessions || 0} séance${(x.sessions || 0) > 1 ? 's' : ''}</small></span><span class="hrs">${hm(x.seconds)}</span></li>`;
     el.innerHTML = top.map(row).join('') + (mine >= 20 ? row(list[mine], mine) : '');
@@ -264,7 +267,7 @@
   }
   document.getElementById('recTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { recCourse = b.dataset.c; listenRecords(); } });
   Net.init().then(() => { listen(); listenRecords(); }).catch(() => {
-    const msg = '<li class="empty">Classement indisponible pour le moment (connexion).</li>';
+    const msg = '<li class="empty">Classement indisponible. Vérifie ta connexion.</li>';
     document.getElementById('ranks').innerHTML = msg; document.getElementById('recRanks').innerHTML = msg;
   });
 

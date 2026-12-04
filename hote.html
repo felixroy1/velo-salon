@@ -7,7 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261204c">
+<link rel="stylesheet" href="style.css?v=20261204d">
+<script src="theme.js?v=20261204d"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { display: flex; flex-direction: column; gap: 14px; min-height: 100%; max-width: 1600px; margin: 0 auto; }
@@ -107,6 +108,7 @@
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18l5-7 4 4 4-6 5 9"/></svg>
         Sortie libre
       </button>
+      <button class="theme-btn" data-theme-toggle type="button" aria-label="Thème"></button>
       <button id="soundBtn" aria-pressed="true" title="Son|Bips de fin d'intervalle et décompte 3-2-1 sur cet ordinateur.">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path id="waves" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
         <span id="soundTxt">Son activé</span>
@@ -188,7 +190,7 @@ Verrouillé pendant la séance.">Mode</span>
     <div class="chartwrap"><canvas id="chart" aria-label="Profil de la séance en pourcentage de FTP"></canvas></div>
     <div class="foot">
       <span>Écoulé<b id="elapsed">0:00</b></span>
-      <span class="hint">Dans Meet : Présenter → <em>Un onglet</em> (cet onglet). Ouvrez le tableau des watts dans une autre fenêtre, il restera privé.</span>
+      <span class="hint">Dans Meet, choisis Présenter → <em>Un onglet</em> et prends cet onglet. Ouvre le tableau des watts dans une autre fenêtre, il restera privé.</span>
       <span>Restant<b id="left">0:00</b></span>
     </div>
   </section>
@@ -238,7 +240,7 @@ Verrouillé pendant la séance.">Mode</span>
 <dialog id="inviteDlg">
   <div class="invite">
     <h2>Inviter les athlètes</h2>
-    <div class="row"><span class="label">Lien à coller dans le chat Meet (code de la salle et PIN inclus)</span><span class="val" id="invLink"></span></div>
+    <div class="row"><span class="label">Lien pour le chat Meet, avec le code de la salle et le PIN</span><span class="val" id="invLink"></span></div>
     <div class="row"><span class="label">PIN</span><span class="val pin" id="invPin"></span></div>
     <div class="row"><span class="label">Code hôte · secret, pour reprendre la salle sur un autre appareil</span>
       <span><span class="val" id="invHost">••••-••••</span> <button class="link" id="showHost" title="Code hôte|Le code secret qui te permet de reprendre ta salle depuis un autre appareil. Ne le partage pas.">Afficher</button></span></div>
@@ -249,22 +251,22 @@ Verrouillé pendant la séance.">Mode</span>
       <button id="newRoom" title="Nouvelle salle|Crée une toute nouvelle salle (autre code, PIN et code hôte). Les athlètes présents sont déconnectés.">Nouvelle salle</button>
       <button id="closeInv" title="Fermer|Tu peux rouvrir cette fenêtre avec « Inviter les athlètes ».">Fermer</button>
     </div>
-    <p class="hint" id="invMsg">La salle et le PIN restent les mêmes d'une séance à l'autre. Les athlètes peuvent aussi aller sur la page d'accueil, choisir « Rejoindre » et entrer le code. Changer le PIN ou la salle déconnecte les athlètes déjà présents et donne un nouveau code hôte. Ne montrez pas le code hôte à l'écran partagé.</p>
+    <p class="hint" id="invMsg">La salle et le PIN restent les mêmes d'une séance à l'autre. Les athlètes peuvent aussi passer par la page d'accueil, choisir « Rejoindre » et entrer le code. Changer le PIN ou la salle déconnecte les athlètes présents et crée un nouveau code hôte. Ne montre pas le code hôte à l'écran partagé.</p>
   </div>
 </dialog>
 
 <div class="count" id="count" hidden><div id="countNum">3</div></div>
-<div class="drop" id="drop" hidden>Déposez le fichier de séance ici</div>
+<div class="drop" id="drop" hidden>Dépose le fichier de séance ici</div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261204c"></script>
-<script src="workout.js?v=20261204c"></script>
-<script src="ui.js?v=20261204c"></script>
-<script src="net.js?v=20261204c"></script>
-<script src="tips.js?v=20261204c"></script>
-<script src="map.js?v=20261204c"></script>
+<script src="config.js?v=20261204d"></script>
+<script src="workout.js?v=20261204d"></script>
+<script src="ui.js?v=20261204d"></script>
+<script src="net.js?v=20261204d"></script>
+<script src="tips.js?v=20261204d"></script>
+<script src="map.js?v=20261204d"></script>
 <script>
 (function () {
   'use strict';
@@ -471,7 +473,7 @@ Verrouillé pendant la séance.">Mode</span>
       if (raw && raw.unit === 'W' && !raw.refFtp) {
         showNotice(`Ce fichier est en <strong>watts</strong>, pas en % de FTP. FTP utilisée pour le créer :
           <input id="refFtp" type="number" min="80" max="600" value="${refFtp}" aria-label="FTP de référence en watts"> W
-          <span class="hint">Les % affichés en dépendent. Plus simple : exportez plutôt la séance en <strong>.zwo</strong>, déjà en % de FTP.</span>`);
+          <span class="hint">Les % affichés en dépendent. Le plus simple reste d’exporter la séance en <strong>.zwo</strong>, déjà en % de FTP.</span>`);
         $('refFtp').addEventListener('change', (e) => {
           const v = Number(e.target.value);
           if (v >= 80 && v <= 600) { refFtp = v; store.set('refFtp', v); W = UI.toPctWorkout(raw, refFtp); renderStatic(false); publish(true); render(); }
@@ -611,7 +613,7 @@ Verrouillé pendant la séance.">Mode</span>
         r.hostCode = hc;
       } catch (e) {
         // la salle fonctionne quand même ; seul le code hôte manque (règles Firebase pas à jour)
-        $('netNotice').innerHTML = `<div class="notice"><span><strong>Salle prête, mais le code hôte n’a pas pu être créé.</strong> Les athlètes peuvent rejoindre normalement. Pour avoir un code hôte, publiez les nouvelles règles dans Firebase puis rechargez la page. <span class="hint">(${escapeHtml(e.code || e.message)})</span></span></div>`;
+        $('netNotice').innerHTML = `<div class="notice"><span><strong>Salle prête, mais le code hôte n’a pas pu être créé.</strong> Les athlètes peuvent rejoindre normalement. Pour avoir un code hôte, publie les nouvelles règles dans Firebase puis recharge la page. <span class="hint">(${escapeHtml(e.code || e.message)})</span></span></div>`;
       }
     }
     room = r; store.set('room', JSON.stringify({ code: r.code, pin: r.pin, hostCode: r.hostCode }));
@@ -630,11 +632,11 @@ Verrouillé pendant la séance.">Mode</span>
   async function reclaim(code) {
     const hostCode = Net.normHostCode(code);
     const link = await Net.get('hostLinks/' + await Net.hostLinkId(hostCode));
-    if (!link) throw new Error('Code hôte inconnu. Vérifiez-le, ou créez une nouvelle salle depuis l’accueil.');
+    if (!link) throw new Error('Code hôte inconnu. Vérifie-le, ou crée une nouvelle salle depuis l’accueil.');
     const r = { code: link.code, pin: link.pin, hostCode };
     r.key = await Net.roomKey(r.code, r.pin);
     try { await Net.set(Net.room(r.key) + '/claims/' + Net.uid, hostCode); }
-    catch (e) { throw new Error('Code hôte refusé. Vérifiez-le, ou créez une nouvelle salle depuis l’accueil.'); }
+    catch (e) { throw new Error('Code hôte refusé. Vérifie-le, ou crée une nouvelle salle depuis l’accueil.'); }
     await Net.update(Net.room(r.key) + '/meta', { host: Net.uid });
     await openRoom(r);
   }
@@ -655,7 +657,7 @@ Verrouillé pendant la séance.">Mode</span>
     } catch (e) {
       online = false;
       $('roomCode').textContent = '—'; $('ridersChip').textContent = 'Hors ligne';
-      $('netNotice').innerHTML = `<div class="notice error"><span><strong>Salle indisponible.</strong> L'écran fonctionne quand même pour une séance partagée à l'écran, mais les athlètes ne peuvent pas se connecter. Étape : ${escapeHtml(step)}. Détail : ${escapeHtml((e.code ? e.code + ' — ' : '') + e.message)}</span></div>`;
+      $('netNotice').innerHTML = `<div class="notice error"><span><strong>Salle indisponible.</strong> Tu peux quand même animer la séance en partage d'écran, mais les athlètes ne peuvent pas se connecter. Étape : ${escapeHtml(step)}. Détail : ${escapeHtml((e.code ? e.code + ', ' : '') + e.message)}</span></div>`;
     }
   }
 
@@ -673,18 +675,18 @@ Verrouillé pendant la séance.">Mode</span>
     const done = () => { $('invMsg').textContent = `${what} copié. Colle-le dans le chat Meet.`; };
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(done, () => {
       const sel = getSelection(); const rg = document.createRange(); rg.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(rg);
-      $('invMsg').textContent = `Copie automatique impossible : le ${what.toLowerCase()} est sélectionné, faites Ctrl+C.`;
+      $('invMsg').textContent = `Copie automatique impossible. Le ${what === 'PIN' ? 'PIN' : 'lien'} est sélectionné, fais Ctrl+C.`;
     });
   }
   $('copyInv').addEventListener('click', () => copy(inviteLink(), $('invLink'), 'Lien'));
   $('copyPin').addEventListener('click', () => copy(room.pin, $('invPin'), 'PIN'));
   $('newPin').addEventListener('click', async () => {
-    try { await openRoom({ code: room.code, pin: Net.newPin() }); fillInvite(); $('invMsg').textContent = 'Nouveau PIN créé. Renvoyez l’invitation.'; }
+    try { await openRoom({ code: room.code, pin: Net.newPin() }); fillInvite(); $('invMsg').textContent = 'Nouveau PIN créé. Renvoie l’invitation.'; }
     catch (e) { $('invMsg').textContent = 'Le PIN n’a pas pu être changé : ' + e.message; }
   });
 
   $('newRoom').addEventListener('click', async () => {
-    try { await openRoom(null); fillInvite(); $('invMsg').textContent = 'Nouvelle salle créée. Renvoyez l’invitation.'; }
+    try { await openRoom(null); fillInvite(); $('invMsg').textContent = 'Nouvelle salle créée. Renvoie l’invitation.'; }
     catch (e) { $('invMsg').textContent = 'La salle n’a pas pu être créée : ' + e.message; }
   });
 

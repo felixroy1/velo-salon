@@ -7,7 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261204c">
+<link rel="stylesheet" href="style.css?v=20261204d">
+<script src="theme.js?v=20261204d"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
@@ -42,6 +43,9 @@ form { display: grid; gap: 14px; }
 .dot.bad { background: var(--bad); }
 .dot.warn { background: var(--warn); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.export { display: grid; gap: 12px; }
+.export .x-sum { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.export .x-sum b { font-size: 17px; }
 
 /* écran de séance */
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
@@ -128,8 +132,11 @@ form { display: grid; gap: 14px; }
 <div class="app">
   <header class="top">
     <a class="brand" href="./" title="Accueil|Retour à la page d'accueil de Vélo Salon."><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
-    <div class="who" id="who" hidden>
-      <span class="chip" id="whoRoom"></span><span class="chip" id="whoName"></span><span class="chip" id="whoMode"></span>
+    <div class="hdr-r">
+      <div class="who" id="who" hidden>
+        <span class="chip" id="whoRoom"></span><span class="chip" id="whoName"></span><span class="chip" id="whoMode"></span>
+      </div>
+      <button class="theme-btn" data-theme-toggle type="button" aria-label="Thème"></button>
     </div>
   </header>
 
@@ -142,7 +149,7 @@ form { display: grid; gap: 14px; }
         <label class="field"><span>Code de la salle</span><input type="text" id="fCode" maxlength="8" required style="text-transform:uppercase; letter-spacing:.1em" title="Code de la salle|Les 5 lettres données par l'hôte."></label>
         <label class="field"><span>PIN</span><input type="tel" id="fPin" inputmode="numeric" maxlength="8" required style="letter-spacing:.2em" title="PIN|Les 4 chiffres donnés par l'hôte."></label>
       </div>
-      <label class="field"><span>Ton prénom et l'initiale de ton nom</span><input type="text" id="fName" maxlength="30" required placeholder="Ex. Julie T." title="Ton nom|Prénom et initiale du nom : c'est ce qui s'affiche dans les classements."><span class="hint">Écris-le toujours de la même façon : il sert au classement des heures d'entraînement sur l'accueil.</span></label>
+      <label class="field"><span>Ton prénom et l'initiale de ton nom</span><input type="text" id="fName" maxlength="30" required placeholder="Ex. Julie T." title="Ton nom|Prénom et initiale du nom : c'est ce qui s'affiche dans les classements."><span class="hint">Écris-le toujours de la même façon, c'est lui qui compte tes heures au classement de l'accueil.</span></label>
       <p class="err" id="joinErr" hidden></p>
       <button class="primary" type="submit" id="joinBtn" title="Entrer dans la salle|Rejoins la séance avec le code et le PIN donnés par l'hôte.">Entrer dans la salle</button>
     </form>
@@ -151,7 +158,7 @@ form { display: grid; gap: 14px; }
   <!-- 2. Choix du mode -->
   <section class="screen" id="sMode" hidden>
     <div class="narrow" style="display:grid;gap:10px"><h1>Ta FTP</h1>
-    <p class="lead">Tu fais ta séance directement ici : la page règle la résistance de ton home trainer selon ta FTP (ERG) ou te laisse gérer avec tes vitesses (libre).</p></div>
+    <p class="lead">Tu fais ta séance ici. En ERG, la page règle la résistance de ton home trainer selon ta FTP. En libre, tu gères avec tes vitesses.</p></div>
     <div class="panel ftpbox narrow" id="ftpBox">
       <label class="field"><span>Ta FTP (watts)</span><input type="number" id="fFtp" min="60" max="600" inputmode="numeric" placeholder="Ex. 230" title="FTP|Ta puissance au seuil, en watts. Les cibles de la séance en dépendent."></label>
       <span class="hint">Tu ne la connais pas ? Mets une estimation, tu pourras ajuster l'intensité pendant la séance.</span>
@@ -169,7 +176,7 @@ form { display: grid; gap: 14px; }
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>
         <strong>iPhone ou iPad : utilise l'appli Bluefy</strong>
       </div>
-      <p id="appleTxt">Safari et Chrome sur iPhone/iPad ne permettent pas le Bluetooth. Installe l'appli gratuite <strong>Bluefy</strong> (un navigateur), puis ouvre ce même lien dedans pour connecter ton home trainer.</p>
+      <p id="appleTxt">Safari et Chrome sur iPhone/iPad ne permettent pas le Bluetooth. Installe <strong>Bluefy</strong>, un navigateur gratuit, puis ouvre ce même lien dedans pour connecter ton home trainer.</p>
       <ol>
         <li>Installe <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener" title="Bluefy|Navigateur gratuit qui permet le Bluetooth sur iPad et iPhone.">Bluefy sur l'App Store</a>.</li>
         <li>Copie le lien de cette page : <button class="link" id="copyHere" type="button" title="Copier le lien|Pour ouvrir cette page dans Bluefy sur iPad ou iPhone.">Copier le lien</button></li>
@@ -179,7 +186,7 @@ form { display: grid; gap: 14px; }
     </div>
     <div class="panel" style="display:grid; gap:14px">
       <button class="primary" id="connectBtn" title="Connecter mon home trainer|Choisis ton home trainer dans la liste Bluetooth. Sur iPad ou iPhone, utilise l'appli Bluefy.">Connecter mon home trainer</button>
-      <p class="hint" style="margin:0">Ceinture cardio, pédales de puissance ou capteur de cadence : tu pourras les connecter à l'étape suivante, sur l'écran de séance (bloc « Capteurs »).</p>
+      <p class="hint" style="margin:0">Ceinture cardio, pédales de puissance, capteur de cadence : tu les connectes à l'étape suivante, dans le bloc « Capteurs » de l'écran de séance.</p>
       <div id="connectMsg" hidden></div>
       <div class="actions">
         <button class="link" id="simBtn" title="Simulateur|Essaie la page sans vélo : des watts sont simulés.">Tester sans vélo (simulateur)</button>
@@ -192,6 +199,15 @@ form { display: grid; gap: 14px; }
   <!-- 4. Séance -->
   <section class="screen" id="sRide" hidden>
     <div class="panel status" id="statusBar"><span class="dot" id="dot"></span><span id="statusTxt"></span><span style="flex:1"></span><button id="tDisc" hidden title="Déconnecter|Libère ton home trainer pour une autre appli.">Déconnecter le home trainer</button><button class="primary" id="tRecon" hidden title="Reconnecter|Reprend le contrôle de ton home trainer.">Reconnecter le home trainer</button></div>
+
+    <!-- Fin de séance : télécharger la sortie en .FIT -->
+    <div class="panel export" id="exportBox" hidden>
+      <div class="x-sum"><span class="label">Ta sortie</span><b id="xSum"></b></div>
+      <div class="actions">
+        <button class="primary" id="xFit">Télécharger le fichier .FIT</button>
+      </div>
+      <p class="hint" style="margin:0">S'importe dans Strava, Garmin Connect, TrainingPeaks ou intervals.icu.</p>
+    </div>
 
     <!-- Mode lecture seule -->
     <div id="readView" class="screen" hidden>
@@ -317,12 +333,13 @@ form { display: grid; gap: 14px; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261204c"></script>
-<script src="ui.js?v=20261204c"></script>
-<script src="net.js?v=20261204c"></script>
-<script src="tips.js?v=20261204c"></script>
-<script src="ble.js?v=20261204c"></script>
-<script src="map.js?v=20261204c"></script>
+<script src="config.js?v=20261204d"></script>
+<script src="ui.js?v=20261204d"></script>
+<script src="net.js?v=20261204d"></script>
+<script src="tips.js?v=20261204d"></script>
+<script src="ble.js?v=20261204d"></script>
+<script src="map.js?v=20261204d"></script>
+<script src="fit.js?v=20261204d"></script>
 <script>
 (function () {
   'use strict';
@@ -352,7 +369,7 @@ form { display: grid; gap: 14px; }
       x.onDisconnect = () => render();
       sensors[kind] = x; $('sensorMsg').classList.remove('err');
     } catch (e) {
-      if (e.kind !== 'cancel') { $('sensorMsg').textContent = `${SENSOR_LBL[kind]} : connexion impossible. Vérifie qu’il est allumé (une ceinture doit être portée et humidifiée). (${e.message})`; }
+      if (e.kind !== 'cancel') { $('sensorMsg').textContent = `${SENSOR_LBL[kind]} : connexion impossible. Vérifie qu’il est allumé. Une ceinture doit être portée et humidifiée. (${e.message})`; }
     } finally { b.disabled = false; render(); }
   }
   ['hr', 'pm', 'csc'].forEach((k) => $('b-' + k).addEventListener('click', () => toggleSensor(k)));
@@ -585,17 +602,17 @@ form { display: grid; gap: 14px; }
     const k = e.kind || 'connect';
     if (k === 'cancel') {
       msg('', mode === 'read'
-        ? 'Tu ne vois pas ton home trainer dans la liste ? Il est sûrement déjà connecté à ton appli et n’accepte <strong>qu’une seule connexion Bluetooth</strong> (Tacx Neo 2T, Elite Direto, Saris…). Solutions : relier ton appli au home trainer en <strong>ANT+</strong> (clé USB), ou t’entraîner <em>sur ce site</em>.'
+        ? 'Tu ne vois pas ton home trainer dans la liste ? Il est sûrement déjà connecté à ton appli et n’accepte <strong>qu’une seule connexion Bluetooth</strong> (Tacx Neo 2T, Elite Direto, Saris…). Relie plutôt ton appli au home trainer en <strong>ANT+</strong> avec une clé USB, ou entraîne-toi <em>sur ce site</em>.'
         : 'Tu ne vois pas ton home trainer dans la liste ? Vérifie qu’il est allumé, pédale un coup, et ferme les autres applis qui y sont connectées.',
         mode === 'read' ? '<button id="toErg">M’entraîner sur ce site</button>' : '');
     } else if (k === 'busy') {
-      msg('error', `<strong>${escapeHtml(e.message)}</strong> Quand tu t'entraînes <em>sur ce site</em>, c'est la page qui pilote : ferme complètement l'autre appli (ou déconnecte-la du home trainer), puis réessaie.`, '<button id="retry">Réessayer</button><button id="noCtl">Continuer sans pilotage</button>');
+      msg('error', `<strong>${escapeHtml(e.message)}</strong> Quand tu t'entraînes <em>sur ce site</em>, c'est la page qui pilote : ferme complètement l'autre appli ou déconnecte-la du home trainer, puis réessaie.`, '<button id="retry">Réessayer</button><button id="noCtl">Continuer sans pilotage</button>');
     } else if (k === 'noerg') {
-      msg('error', `<strong>Ce home trainer ne peut pas être piloté par la page.</strong> Tu peux quand même faire la séance : la page lit tes watts et t'affiche la cible, et tu règles l'effort toi-même (vitesses ou résistance du home trainer). <span class="hint">(${escapeHtml(e.message)})</span>`, '<button class="primary" id="noCtl">Continuer sans pilotage</button><button id="retry">Réessayer</button>');
+      msg('error', `<strong>Ce home trainer ne peut pas être piloté par la page.</strong> Tu peux quand même faire la séance. La page lit tes watts et affiche la cible, et tu règles l'effort avec tes vitesses ou la résistance du home trainer. <span class="hint">(${escapeHtml(e.message)})</span>`, '<button class="primary" id="noCtl">Continuer sans pilotage</button><button id="retry">Réessayer</button>');
     } else if (k === 'read') {
       msg('error', `<strong>Connecté, mais impossible de lire la puissance.</strong> As-tu bien choisi ton home trainer dans la liste ? <span class="hint">(${escapeHtml(e.message)})</span>`, '<button id="retry">Réessayer</button>');
     } else if (mode === 'read') {
-      msg('error', `<strong>Impossible de lire ton home trainer.</strong> Il n’accepte sûrement qu’une seule connexion Bluetooth, déjà prise par ton appli. Solutions : connecter ton appli en <strong>ANT+</strong>, ou t'entraîner <em>sur ce site</em>. <span class="hint">(${escapeHtml(e.message)})</span>`, '<button id="retry">Réessayer</button><button id="toErg">M’entraîner sur ce site</button>');
+      msg('error', `<strong>Impossible de lire ton home trainer.</strong> Il n’accepte sûrement qu’une seule connexion Bluetooth, déjà prise par ton appli. Connecte plutôt ton appli en <strong>ANT+</strong>, ou entraîne-toi <em>sur ce site</em>. <span class="hint">(${escapeHtml(e.message)})</span>`, '<button id="retry">Réessayer</button><button id="toErg">M’entraîner sur ce site</button>');
     } else {
       msg('error', `<strong>Connexion impossible.</strong> Vérifie que le home trainer est allumé et qu’aucune autre appli n’y est connectée, puis réessaie. <span class="hint">(${escapeHtml(e.message)})</span>`, '<button id="retry">Réessayer</button>');
     }
@@ -640,7 +657,7 @@ form { display: grid; gap: 14px; }
   $('changeMode').addEventListener('click', goMode);
   $('leave').addEventListener('click', () => {
     if (trainer) trainer.disconnect(lowW());
-    disconnectSensors(); flushTraining();
+    disconnectSensors(); flushTraining(); if (rec) saveRec();
     if (courseView) courseView.stop(); if (unsubRiders) { unsubRiders(); unsubRiders = null; }
     if (room) Net.remove(riderPath());
     room = null; trainer = null; if (unsubSess) unsubSess(); updateWho(); show('sJoin');
@@ -683,7 +700,7 @@ form { display: grid; gap: 14px; }
     const canE = !trainer || trainer.ergSupported !== false, canS = !trainer || trainer.slopeSupported !== false;
     if (!noControl && !canE && ergOn) { ergOn = false; return syncControl(); } // ERG non proposé par ce home trainer
     $('cErg').hidden = !canE;
-    if (!ergOn && !canS) { $('slopeBox').hidden = true; $('cHint').textContent = 'Tu gères l’effort avec tes vitesses (pente non réglable sur ce home trainer).'; }
+    if (!ergOn && !canS) { $('slopeBox').hidden = true; $('cHint').textContent = 'Tu gères l’effort avec tes vitesses. Ce home trainer ne permet pas de régler la pente.'; }
     if (noControl) {
       $('cErg').parentElement.hidden = true; $('slopeBox').hidden = true;
       $('cHint').textContent = 'Pilotage non disponible sur ce home trainer : vise la cible avec tes vitesses ou la résistance.'
@@ -727,8 +744,8 @@ form { display: grid; gap: 14px; }
     const dot = $('dot'); dot.className = 'dot ' + ({ ok: 'ok', lost: 'bad', nodata: 'warn', waiting: '', off: '' }[st]);
     $('statusTxt').textContent = {
       ok: `Connecté à ${trainer && trainer.name} · ${mode === 'erg' ? 'la page règle ta résistance' : 'tes watts sont envoyés à l’hôte'}`,
-      lost: 'Home trainer déconnecté', nodata: 'Connecté, en attente de données… (pédale un coup)', waiting: mode === 'read' ? 'Tu suis la séance ici · fais-la dans ton appli au « GO »' : 'Home trainer non connecté',
-      off: 'Home trainer déconnecté (tu peux le reconnecter quand tu veux)',
+      lost: 'Home trainer déconnecté', nodata: 'Connecté, en attente de données. Pédale un coup.', waiting: mode === 'read' ? 'Tu suis la séance ici · fais-la dans ton appli au « GO »' : 'Home trainer non connecté',
+      off: 'Home trainer déconnecté. Tu peux le reconnecter quand tu veux.',
     }[st];
     $('tDisc').hidden = !(st === 'ok' || st === 'nodata');
     $('tRecon').hidden = !$('tDisc').hidden;
@@ -926,11 +943,43 @@ form { display: grid; gap: 14px; }
     }
   }
 
+  // ---------- Enregistrement de la sortie (1 point par seconde pendant que la séance tourne) → fichier .FIT
+  // Une sortie commence au premier GO et se termine quand l'hôte termine ou remet la séance à zéro
+  // (la pause et la reprise ne changent pas de sortie, même si startAt change).
+  let rec = store.json('rideRec');                 // { id, name, closed, off, raw, samples: [{t, pw, cad, hr, dist, spd, alt}] }
+  const saveRec = () => store.set('rideRec', JSON.stringify(rec));
+  function recordSample(r) {
+    const st = sess && sess.state;
+    if (rec && !rec.closed && (st === 'done' || st === 'idle')) { rec.closed = true; saveRec(); }
+    if (!r.running) return;
+    const last = rec && rec.samples[rec.samples.length - 1];
+    if (!rec || rec.closed || (last && Date.now() - last.t > 30 * 60000)) rec = { id: Date.now(), name: W && W.name, off: 0, raw: 0, samples: [] };
+    if (r.pw == null && r.cad == null && r.hr == null) return; // rien de mesuré cette seconde
+    const erg = mode === 'erg', ev = erg && typeof Course !== 'undefined' ? Course.elevAt(courseId(), myDist) : null;
+    if (erg && myDist < rec.raw - 1) rec.off += rec.raw; // compteur remis à zéro à la reprise : la distance de la sortie continue
+    if (erg) rec.raw = myDist;
+    rec.samples.push({ t: Date.now(), pw: r.pw, cad: r.cad, hr: r.hr, dist: erg ? Math.round((rec.off + myDist) * 10) / 10 : null, spd: erg ? Math.round(mySpeed * 10) / 10 : null, alt: ev ? Math.round(ev.alt * 10) / 10 : null });
+    if (rec.samples.length % 15 === 0) saveRec();
+  }
+  function renderExport(r) {
+    const show = !!(rec && rec.samples.length >= 60 && !r.running && !(sess && sess.state === 'paused'));
+    $('exportBox').hidden = !show; if (!show) return;
+    const sum = Fit.summary(rec.samples);
+    $('xSum').textContent = [rec.name, fmt(sum.moving), sum.hasDist ? `${nf(sum.dist / 1000, 1)} km` : '', sum.avgPw != null ? `${Math.round(sum.avgPw)} W moy.` : ''].filter(Boolean).join(' · ');
+  }
+  $('xFit').addEventListener('click', () => {
+    const d = new Date(rec.samples[0].t), p = (n) => String(n).padStart(2, '0');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([Fit.encode({ samples: rec.samples })], { type: 'application/octet-stream' }));
+    a.download = `velo-salon-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.fit`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+
   // ---------- Envoi à l'hôte (1 fois par seconde)
   setInterval(() => {
     if (!room || $('sRide').hidden) return;
     const r = render() || {};
-    trackTraining(r);
+    trackTraining(r); recordSample(r); renderExport(r);
     Net.set(riderPath(), {
       name: me.name, mode, ftp: mode === 'erg' ? effFtp() : null, erg: mode === 'erg' ? ergOn && !noControl : null,
       power: r.pw ?? null, cad: r.cad ?? null, target: r.target ?? null, hr: r.hr ?? null,
@@ -941,7 +990,7 @@ form { display: grid; gap: 14px; }
   setInterval(render, 200);
   addEventListener('pagehide', () => {
     if (trainer) trainer.disconnect(lowW());
-    disconnectSensors(); flushTraining();
+    disconnectSensors(); flushTraining(); if (rec) saveRec();
     if (room) Net.remove(riderPath());
   });
 

@@ -28,7 +28,7 @@
   // ---------- Firebase
   function FirebaseNet() { this.offset = 0; this.uid = null; this.TS = null; }
   FirebaseNet.prototype.init = async function () {
-    if (!root.firebase) throw new Error('Firebase n’a pas pu être chargé (vérifiez la connexion Internet).');
+    if (!root.firebase) throw new Error('Firebase n’a pas pu être chargé. Vérifie ta connexion Internet.');
     // Page athlète : identité propre à chaque onglet (application Firebase séparée, mémorisée seulement pour l'onglet).
     // Sinon, plusieurs onglets du même navigateur partageraient la même identité et s'écraseraient.
     const perTab = /athlete/.test(location.pathname);

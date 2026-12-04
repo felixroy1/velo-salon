@@ -44,7 +44,11 @@ a { color: var(--accent); }
 .brand b { font: 800 18px var(--body); letter-spacing: .01em; }
 .brand small { font: 600 12px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .logo-dark { display: none !important; }
-@media (prefers-color-scheme: dark) { .logo-light { display: none !important; } .logo-dark { display: block !important; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .logo-light { display: none !important; } :root:not([data-theme="light"]) .logo-dark { display: block !important; } }
+:root[data-theme="dark"] .logo-light { display: none !important; } :root[data-theme="dark"] .logo-dark { display: block !important; }
+.theme-btn { padding: 9px; flex: none; }
+.brandrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hdr-r { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .label { font-family: var(--display); font-weight: 600; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .big { font-family: var(--display); font-weight: 700; line-height: .85; letter-spacing: -0.01em; }
 .hint { color: var(--muted); font-size: 14px; }

@@ -78,7 +78,7 @@
       if (!this._reading) {
         let found = [];
         try { found = (await server.getPrimaryServices()).map((s) => KNOWN[s.uuid] || s.uuid.slice(0, 8)); } catch (e) { /* ignoré */ }
-        throw new Error(`Cet appareil ne fournit pas de puissance (ce n’est peut-être pas un home trainer). Services trouvés : ${found.join(', ') || 'aucun'}.`);
+        throw new Error(`Cet appareil ne fournit pas de puissance, ce n’est peut-être pas un home trainer. Services trouvés : ${found.join(', ') || 'aucun'}.`);
       }
     } catch (e) {
       try { dev.gatt.disconnect(); } catch (x) { /* ignoré */ }

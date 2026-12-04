@@ -7,7 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261204c">
+<link rel="stylesheet" href="style.css?v=20261204d">
+<script src="theme.js?v=20261204d"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1600px; margin: 0 auto; display: grid; gap: 14px; }
@@ -49,7 +50,7 @@
       <a class="brand" href="./" title="Accueil|Retour à la page d'accueil de Vélo Salon."><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM · privé</small></span></a>
       <h1>Tableau des watts</h1>
     </div>
-    <div class="sumrow" id="sum"></div>
+    <div class="hdr-r"><div class="sumrow" id="sum"></div><button class="theme-btn" data-theme-toggle type="button" aria-label="Thème"></button></div>
   </header>
   <div class="tools">
     <span class="hint" id="roomInfo"></span>
@@ -66,15 +67,15 @@
   <div class="panel now" id="now">Connexion…</div>
   <div id="msg"></div>
   <div class="grid" id="grid"></div>
-  <p class="hint">Ce tableau n'est visible que par vous. Ne partagez pas cette fenêtre dans Meet, partagez l'onglet de l'écran de séance.</p>
+  <p class="hint">Toi seul vois ce tableau. Dans Meet, partage l'onglet de l'écran de séance, pas cette fenêtre.</p>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261204c"></script>
-<script src="ui.js?v=20261204c"></script>
-<script src="net.js?v=20261204c"></script>
-<script src="tips.js?v=20261204c"></script>
+<script src="config.js?v=20261204d"></script>
+<script src="ui.js?v=20261204d"></script>
+<script src="net.js?v=20261204d"></script>
+<script src="tips.js?v=20261204d"></script>
 <script>
 (function () {
   'use strict';
@@ -100,7 +101,7 @@
     const r = store.json('room');
     try {
       await Net.init();
-      if (!r) throw new Error('Aucune salle trouvée. Ouvrez d’abord l’écran de l’hôte (Accueil → Animer une séance) dans ce navigateur.');
+      if (!r) throw new Error('Aucune salle trouvée. Ouvre d’abord l’écran de l’hôte dans ce navigateur, depuis Accueil → Animer une séance.');
       const key = await Net.roomKey(r.code, r.pin);
       const meta = await Net.get(Net.room(key) + '/meta');
       if (!meta || meta.host !== Net.uid) throw new Error('Ce tableau doit être ouvert dans le même navigateur que l’écran de l’hôte.');
@@ -139,7 +140,7 @@
       `<span class="chip">${list.filter((r) => r.mode === 'read').length} avec appli</span>`,
       `<span class="chip">${list.filter((r) => r.mode === 'erg').length} sur ce site</span>`,
       live.length ? `<span class="chip">Moyenne ${Math.round(live.reduce((a, r) => a + (r.power || 0), 0) / live.length)} W</span>` : '',
-      unit === 'pct' && list.some((r) => !r.ftp) ? '<span class="chip">% FTP : seulement pour les athlètes qui ont donné leur FTP</span>' : '',
+      unit === 'pct' && list.some((r) => !r.ftp) ? '<span class="chip">% FTP affiché seulement si l’athlète a donné sa FTP</span>' : '',
     ].join('');
 
     // watts, ou % de la FTP de l'athlète (si connue)
@@ -148,7 +149,7 @@
       if (unit === 'pct' && r.ftp) return `${Math.round((r.power / r.ftp) * 100)}<small>%</small>`;
       return `${r.power}<small>W</small>`;
     };
-    if (!list.length) { $('grid').innerHTML = '<div class="empty panel" style="grid-column:1/-1">Personne pour l’instant. Envoyez l’invitation depuis l’écran de l’hôte (bouton « Inviter les athlètes »).</div>'; return; }
+    if (!list.length) { $('grid').innerHTML = '<div class="empty panel" style="grid-column:1/-1">Personne pour l’instant. Envoie l’invitation avec le bouton « Inviter les athlètes » de l’écran de l’hôte.</div>'; return; }
     $('grid').innerHTML = list.map((r) => {
       const ok = fresh(r) && r.status === 'ok';
       let st, cls;
