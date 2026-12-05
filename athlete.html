@@ -964,7 +964,7 @@ form { display: grid; gap: 14px; }
       }
       $('cTime').textContent = 'Libre';
       $('cFreeMsg').textContent = freeErgOn() && !noControl
-        ? `Pas d’intervalles : la page tient ${freeWatts()} W (− et + pour changer). En côte, tu ralentis ; en descente, tu accélères.`
+        ? `Pas d’intervalles : la page tient ${freeWatts()} W, change-la avec − et +. En côte, tu ralentis ; en descente, tu accélères.`
         : 'Pas d’intervalles : chacun roule à son rythme. En côte, la résistance augmente ; en descente, elle diminue.';
     }
     if (cProfile) cProfile.cursor(o.t);
