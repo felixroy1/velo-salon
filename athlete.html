@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205i">
-<script src="theme.js?v=20261205i"></script>
+<link rel="stylesheet" href="style.css?v=20261205j">
+<script src="theme.js?v=20261205j"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
@@ -263,6 +263,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
       <button class="primary" id="sumFit">Télécharger le fichier .FIT</button>
       <button id="sumBack" title="Retour|Reprendre ta sortie là où tu l'as laissée.">Retour à la séance</button>
       <button id="sumLeave">Quitter la salle</button>
+      <a class="btn" id="sumHome" href="index.html" title="Accueil|Quitte la salle et déconnecte ton home trainer.">Retour à l'accueil</a>
     </div>
     <p class="hint">Le .FIT s'importe dans Strava, Garmin Connect, TrainingPeaks ou intervals.icu.</p>
   </section>
@@ -405,13 +406,13 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205i"></script>
-<script src="ui.js?v=20261205i"></script>
-<script src="net.js?v=20261205i"></script>
-<script src="tips.js?v=20261205i"></script>
-<script src="ble.js?v=20261205i"></script>
-<script src="map.js?v=20261205i"></script>
-<script src="fit.js?v=20261205i"></script>
+<script src="config.js?v=20261205j"></script>
+<script src="ui.js?v=20261205j"></script>
+<script src="net.js?v=20261205j"></script>
+<script src="tips.js?v=20261205j"></script>
+<script src="ble.js?v=20261205j"></script>
+<script src="map.js?v=20261205j"></script>
+<script src="fit.js?v=20261205j"></script>
 <script>
 (function () {
   'use strict';
@@ -1315,6 +1316,23 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     lastTarget = null; lastSlope = null; show('sRide');
   });
   $('sumLeave').addEventListener('click', () => $('leave').click());
+  $('sumHome').href = 'index.html' + (Net.TEST ? '?test' : '');
+  if (qs.has('embed')) $('sumHome').hidden = true; // dans l'écran de l'hôte : l'hôte a son propre écran de fin
+
+  // ---------- L'hôte termine la séance : le résumé s'ouvre tout seul (une fois par sortie) et le bilan part à l'hôte
+  let endSum = null, autoSum = false;
+  function checkEnd() {
+    if (!(sess && sess.state === 'done')) { endSum = null; return; }
+    if (!rec || !rec.samples.length) return; // rien roulé dans cette sortie
+    if (!endSum) { const s = Fit.summary(rec.samples); endSum = { s: s.moving, w: s.avgPw != null ? Math.round(s.avgPw) : null, d: s.hasDist ? Math.round(s.dist) : null }; }
+    const k = String(sess.ride || sess.startAt);
+    if (store.get('endShown') !== k) { store.set('endShown', k); autoSum = true; showSummary(); }
+  }
+  // l'hôte relance une séance pendant qu'on regarde le résumé : retour à la séance
+  setInterval(() => {
+    if (!autoSum || $('sSummary').hidden) { autoSum = autoSum && !$('sSummary').hidden; return; }
+    if (sess && sess.state === 'running') { autoSum = false; lastTarget = null; lastSlope = null; show('sRide'); }
+  }, 1000);
   $('sumFit').addEventListener('click', () => $('xFit').click());
 
   function rideStats(samples, ftp) {
@@ -1380,12 +1398,12 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
   setInterval(() => {
     if (!room || $('sRide').hidden) return;
     const r = render() || {};
-    trackTraining(r); recordSample(r); renderExport(r);
+    trackTraining(r); recordSample(r); renderExport(r); checkEnd();
     Net.set(riderPath(), {
       name: me.name, mode, ftp: mode === 'erg' ? effFtp() : null, erg: mode === 'erg' ? ergEff() && !noControl : null,
       power: r.pw ?? null, cad: r.cad ?? null, target: r.target ?? null, hr: r.hr ?? null,
       dist: Math.round(myDist * 10) / 10, spd: Math.round(mySpeed * 10) / 10,
-      status: r.st, t: Net.TS,
+      status: r.st, sum: endSum, t: Net.TS,
     }).catch(() => {});
   }, 1000);
   setInterval(render, 200);
