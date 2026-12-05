@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205d">
-<script src="theme.js?v=20261205d"></script>
+<link rel="stylesheet" href="style.css?v=20261205e">
+<script src="theme.js?v=20261205e"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { display: flex; flex-direction: column; gap: 14px; min-height: 100%; max-width: 1600px; margin: 0 auto; }
@@ -49,9 +49,7 @@
 .empty h2 { font-size: clamp(28px, 4vw, 40px); }
 .drop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--overlay); border: 4px dashed var(--accent); font: 700 40px var(--display); }
 
-/* plein écran : palette sombre, pour éviter le blanc autour de la carte et de la séance */
-:root:fullscreen { --bg: #0f141a; --surface: #141b23; --surface-2: #1b2430; --line: #26303b; --fg: #f2f5f8; --muted: #9fb0c0; --heading: #f2f5f8; --accent: #4f86d9; --accent-fg: #0c1628; --brand2: #6b9be3; --overlay: rgba(15, 20, 26, 0.94); color-scheme: dark; }
-:root:-webkit-full-screen { --bg: #0f141a; --surface: #141b23; --surface-2: #1b2430; --line: #26303b; --fg: #f2f5f8; --muted: #9fb0c0; --heading: #f2f5f8; --accent: #4f86d9; --accent-fg: #0c1628; --brand2: #6b9be3; --overlay: rgba(15, 20, 26, 0.94); color-scheme: dark; }
+/* plein écran : suit le thème choisi, fond uni partout */
 :root:fullscreen body, :root:-webkit-full-screen body { background: var(--bg); color: var(--fg); }
 .mapsel { font: 600 15px var(--body); padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
 .mapsel:disabled { opacity: .6; cursor: not-allowed; }
@@ -315,12 +313,12 @@ Verrouillé pendant la séance.">Mode</span>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205d"></script>
-<script src="workout.js?v=20261205d"></script>
-<script src="ui.js?v=20261205d"></script>
-<script src="net.js?v=20261205d"></script>
-<script src="tips.js?v=20261205d"></script>
-<script src="map.js?v=20261205d"></script>
+<script src="config.js?v=20261205e"></script>
+<script src="workout.js?v=20261205e"></script>
+<script src="ui.js?v=20261205e"></script>
+<script src="net.js?v=20261205e"></script>
+<script src="tips.js?v=20261205e"></script>
+<script src="map.js?v=20261205e"></script>
 <script>
 (function () {
   'use strict';

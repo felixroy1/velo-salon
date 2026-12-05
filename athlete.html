@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205d">
-<script src="theme.js?v=20261205d"></script>
+<link rel="stylesheet" href="style.css?v=20261205e">
+<script src="theme.js?v=20261205e"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
@@ -95,9 +95,6 @@ form { display: grid; gap: 14px; }
 .session { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; font-size: 18px; }
 .session b { font: 700 28px var(--display); }
 /* plein écran : la zone de séance (commandes + carte ou séance) occupe tout l'écran */
-/* plein écran : même palette sombre que la carte, pour éviter le contour blanc */
-#ergView:fullscreen { --bg: #0f141a; --surface: #141b23; --surface-2: #1b2430; --line: #26303b; --fg: #f2f5f8; --muted: #9fb0c0; --heading: #f2f5f8; --accent: #4f86d9; --accent-fg: #0c1628; --brand2: #6b9be3; --overlay: rgba(15, 20, 26, 0.94); color-scheme: dark; }
-#ergView:-webkit-full-screen { --bg: #0f141a; --surface: #141b23; --surface-2: #1b2430; --line: #26303b; --fg: #f2f5f8; --muted: #9fb0c0; --heading: #f2f5f8; --accent: #4f86d9; --accent-fg: #0c1628; --brand2: #6b9be3; --overlay: rgba(15, 20, 26, 0.94); color-scheme: dark; }
 #ergView:fullscreen { color: var(--fg); background: var(--bg); padding: 12px max(12px, env(safe-area-inset-right, 0px)) 12px max(12px, env(safe-area-inset-left, 0px)); overflow: auto; align-content: start; }
 #ergView:-webkit-full-screen { color: var(--fg); background: var(--bg); padding: 12px; overflow: auto; align-content: start; width: 100%; height: 100%; }
 #ergView:fullscreen .course { height: calc(100vh - 100px); }
@@ -359,13 +356,13 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205d"></script>
-<script src="ui.js?v=20261205d"></script>
-<script src="net.js?v=20261205d"></script>
-<script src="tips.js?v=20261205d"></script>
-<script src="ble.js?v=20261205d"></script>
-<script src="map.js?v=20261205d"></script>
-<script src="fit.js?v=20261205d"></script>
+<script src="config.js?v=20261205e"></script>
+<script src="ui.js?v=20261205e"></script>
+<script src="net.js?v=20261205e"></script>
+<script src="tips.js?v=20261205e"></script>
+<script src="ble.js?v=20261205e"></script>
+<script src="map.js?v=20261205e"></script>
+<script src="fit.js?v=20261205e"></script>
 <script>
 (function () {
   'use strict';
