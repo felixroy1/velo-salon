@@ -11,146 +11,96 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205b">
-<script src="theme.js?v=20261205b"></script>
+<link rel="stylesheet" href="style.css?v=20261205c">
+<script src="theme.js?v=20261205c"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
-.app { max-width: 980px; margin: 0 auto; display: grid; gap: 28px; padding-top: clamp(8px, 5vh, 56px); }
-.hero { display: grid; gap: 10px; }
-.corner { position: absolute; top: 16px; right: 16px; z-index: 5; }
-.hero h1 { font-size: clamp(40px, 8vw, 76px); line-height: 1; }
-.hero .brand img { height: 72px; }
-.hero .brand b { font-size: 22px; }
-.hero p { margin: 0; color: var(--muted); font-size: clamp(17px, 2.2vw, 20px); line-height: 1.45; max-width: 60ch; }
-.apps { display: flex; flex-wrap: wrap; gap: 6px; }
-.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-.choice { display: grid; gap: 14px; align-content: start; padding: 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); position: relative; overflow: hidden; }
-.choice::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 6px; background: var(--c); }
-.choice h2 { font-size: 34px; }
-.choice p { margin: 0; color: var(--muted); line-height: 1.45; }
+/* Accueil : sobre, sans cartes. Barre du haut, accroche, deux actions, classements en listes fines. */
+.app { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 56px; }
+.site { grid-column: 1 / -1; }
+.maincol { display: grid; gap: 36px; align-content: start; min-width: 0; padding: clamp(28px, 6vh, 64px) 0 28px; }
+.hero { display: grid; gap: 14px; }
+.eyebrow { font: 600 12px/1.2 var(--body); letter-spacing: .1em; text-transform: uppercase; color: var(--brand2); }
+.hero h1 { font-size: clamp(38px, 5.2vw, 66px); line-height: 1.02; letter-spacing: -0.035em; font-weight: 800; max-width: 14ch; }
+.hero h1 span { color: var(--accent); }
+.hero p { margin: 0; color: var(--muted); font-size: 16.5px; line-height: 1.5; max-width: 52ch; }
+.choices { display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--line); }
+.choice { display: grid; gap: 14px; align-content: start; padding: 26px 0; }
+.choice + .choice { border-top: 1px solid var(--line); }
+.choice .label { color: var(--brand2); }
+.choice h2 { font-size: 21px; margin-top: -6px; }
+.choice p { margin: 0; color: var(--muted); line-height: 1.5; }
 .choice .row { display: flex; gap: 8px; }
-.choice .row input { text-transform: uppercase; letter-spacing: .12em; flex: 1; }
-.choice .btn, .choice button { width: 100%; }
-.choice .row button { width: auto; }
-.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
-.two .btn, .two button { justify-content: center; text-align: center; line-height: 1.25; }
-.reclaim { display: grid; gap: 8px; padding-top: 4px; }
-.board { display: grid; gap: 10px; padding: 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+.choice .row input { text-transform: uppercase; letter-spacing: .14em; flex: 1; min-width: 0; font-size: 16px; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.two .btn, .two button { justify-content: center; text-align: center; line-height: 1.25; width: 100%; }
+.reclaim { display: grid; gap: 8px; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; color: var(--muted); font-size: 13.5px; }
+.steps li { display: flex; gap: 8px; align-items: baseline; }
+.steps li::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--line-strong); flex: none; transform: translateY(-2px); }
+
+.sidecol { display: grid; gap: 36px; align-content: start; min-width: 0; padding: 8px 0 32px; border-top: 1px solid var(--line); }
+.sidecol > .sidetabs.seg { display: none; justify-self: start; }
+.board { display: grid; gap: 10px; min-height: 0; }
 .board-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
-.board h2 { font-size: clamp(24px, 3.2vw, 30px); }
+.board h2 { font-size: 18px; }
 .board .hint { margin: 0; }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.seg button { border: none; border-radius: 0; padding: 9px 14px; width: auto; }
-.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
-/* onglets des parcours : pastilles qui passent à la ligne (le nombre de parcours peut grandir) */
-#recTabs { display: flex; flex-wrap: wrap; gap: 6px; border: none; border-radius: 0; overflow: visible; }
-#recTabs button { border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 14px; white-space: nowrap; flex: 0 0 auto; width: auto; }
-#recTabs button[aria-pressed="true"] { border-color: var(--accent); }
-.ranks { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
-.ranks li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); }
-.ranks li.empty { display: block; color: var(--muted); background: none; padding: 8px 0; }
-.ranks .pos { font: 700 24px var(--display); color: var(--muted); text-align: center; }
-.ranks li.top .pos { color: var(--accent-fg); background: var(--brand2); border-radius: 50%; width: 34px; height: 34px; line-height: 34px; font-size: 19px; }
-.ranks .nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ranks .nm small { display: block; font-weight: 500; color: var(--muted); font-size: 13px; }
-.ranks .hrs { font: 700 26px var(--display); font-variant-numeric: tabular-nums; color: var(--heading); }
-.ranks li.me { outline: 2px solid var(--brand2); outline-offset: -2px; }
-.steps { margin: 0; padding-left: 20px; color: var(--muted); line-height: 1.6; }
-/* ---- Mise en page : 2 colonnes sans défilement sur grand écran, 1 colonne + classements à onglets sur petit écran ---- */
-.app { max-width: 1440px; margin: 0 auto; display: grid; gap: 22px; padding-top: 0; }
-.maincol { display: grid; gap: 22px; align-content: start; min-width: 0; }
-.sidecol { display: grid; gap: 16px; align-content: start; min-width: 0; }
-.sidetabs { display: none; justify-self: start; }
-.board { min-height: 0; }
-.ranks li { padding: 8px 12px; }
-@media (min-width: 1000px) {
-  html, body { height: 100%; }
-  body { overflow: hidden; }
-  .app { height: 100%; grid-template-columns: minmax(0, 1.2fr) minmax(380px, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; }
-  .maincol, .sidecol { min-height: 0; }
-  .maincol { overflow: auto; align-content: center; padding-right: 4px; }
-  .hero h1 { font-size: clamp(34px, 3.6vw, 60px); }
-  .hero .brand img { height: 60px; }
-  .choice { padding: 20px; }
-  .choice h2 { font-size: 28px; }
-  .sidecol { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); height: 100%; align-content: stretch; }
-  .sidecol .board { display: flex; flex-direction: column; overflow: hidden; padding: 18px 20px; gap: 8px; }
-  .sidecol .board h2 { font-size: clamp(20px, 1.7vw, 26px); }
-  .sidecol .ranks { overflow: auto; min-height: 0; flex: 1; padding-right: 2px; }
-  .sidecol .seg button { padding: 7px 10px; font-size: 14px; }
-}
-@media (min-width: 1000px) and (max-height: 760px) {
-  .hero p { display: none; }
-  .hero h1 { font-size: clamp(30px, 3vw, 46px); }
-}
-@media (max-width: 999px) {
-  .app { padding-top: 8px; }
-  .sidetabs { display: inline-flex; }
-  .sidecol[data-tab="records"] #board, .sidecol[data-tab="hours"] #records { display: none; }
-  .sidecol .board h2 { font-size: 22px; }
-}
-/* tablette à la verticale (assez haute) : tout tient sur l'écran, la liste défile dans sa carte */
-@media (max-width: 999px) and (min-height: 900px) and (min-width: 601px) {
-  html, body { height: 100%; }
-  body { overflow: hidden; }
-  .app { height: 100%; grid-template-rows: auto minmax(0, 1fr); }
-  .sidecol { grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
-  .sidecol .board { display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
-  .sidecol .ranks { overflow: auto; min-height: 0; flex: 1; }
-}
-@media (max-width: 600px) {
-  .hero h1 { font-size: 36px; }
-  .hero .brand img { height: 52px; }
-  .apps { display: none; }
-  .choice { padding: 18px; }
-  .choice h2 { font-size: 26px; }
-  .board { padding: 16px; }
-  .board-head .seg { width: 100%; }
-  .board-head .seg button { flex: 1; padding: 8px 4px; font-size: 12px; white-space: nowrap; }
-  .hero p { display: none; }
-  .ranks .dt { display: none; }
-  .ranks .hrs { font-size: 22px; }
-}
-/* ---- Style sobre : pas de cartes, des sections séparées par de fines lignes ---- */
-.choice, .board { padding: 0; background: none; border: none; border-radius: 0; box-shadow: none; overflow: visible; }
-.choice::before { display: none; }
-.choices { gap: 28px 40px; }
-.choice h2 { font-size: 28px; }
-.ranks { gap: 0; }
-.ranks li { background: none; border-radius: 0; border-bottom: 1px solid var(--line); padding: 10px 2px; }
-.ranks li.empty { border-bottom: none; }
-.ranks li.me { outline: none; background: var(--surface-2); }
-#board { border-top: 1px solid var(--line); padding-top: 18px; }
+#recTabs { flex-wrap: wrap; }
+#recTabs button { white-space: nowrap; font-size: 13px; padding: 5px 11px; min-height: 30px; }
+.ranks { list-style: none; margin: 2px 0 0; padding: 0; display: grid; }
+.ranks li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ranks li.empty { display: block; color: var(--muted); border-bottom: none; padding: 10px 0; line-height: 1.5; font-size: 14px; }
+.ranks .pos { font: 700 18px var(--display); color: var(--muted); text-align: center; }
+.ranks li.top .pos { color: var(--accent); background: var(--accent-soft); border-radius: 8px; width: 30px; height: 30px; line-height: 30px; font-size: 16px; }
+.ranks .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranks .nm small { display: block; font-weight: 500; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+.ranks .hrs { font: 700 22px var(--display); font-variant-numeric: tabular-nums; color: var(--fg); }
+.ranks li.me { background: var(--accent-soft); border-radius: 8px; padding-inline: 10px; margin-inline: -10px; border-bottom-color: transparent; }
+
 @media (min-width: 700px) {
   .choices { grid-template-columns: 1fr 1fr; }
-  .choice + .choice { border-left: 1px solid var(--line); padding-left: 40px; }
+  .choice { padding: 26px 32px 6px 0; }
+  .choice + .choice { border-top: none; border-left: 1px solid var(--line); padding: 26px 0 6px 32px; }
 }
 @media (min-width: 1000px) {
-  .choice { padding: 0; }
-  .sidecol { border-left: 1px solid var(--line); padding-left: 36px; gap: 18px; }
-  .sidecol .board { padding: 0; }
-  .sidecol #board { padding-top: 18px; }
-  .maincol { padding-right: 20px; }
+  html, body { height: 100%; }
+  body { overflow: hidden; }
+  .app { height: 100%; grid-template-columns: minmax(0, 1.15fr) minmax(380px, .85fr); grid-template-rows: auto minmax(0, 1fr); }
+  .maincol { overflow: auto; align-content: center; padding-right: 8px; }
+  .sidecol { border-top: none; border-left: 1px solid var(--line); padding: 28px 0 8px 40px; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; min-height: 0; }
+  .sidecol .board { display: flex; flex-direction: column; overflow: hidden; gap: 10px; }
+  .sidecol .ranks { overflow: auto; min-height: 0; flex: 1; padding-right: 4px; }
+  #board { border-top: 1px solid var(--line); padding-top: 24px; }
 }
+@media (min-width: 1000px) and (max-height: 760px) { .hero p { display: none; } .hero h1 { font-size: clamp(32px, 3.6vw, 48px); } }
 @media (max-width: 999px) {
-  .sidecol { border-top: 1px solid var(--line); padding-top: 20px; }
-  #board { border-top: none; padding-top: 0; }
+  .sidecol > .sidetabs.seg { display: inline-flex; margin-top: 24px; }
+  .sidecol[data-tab="records"] #board, .sidecol[data-tab="hours"] #records { display: none; }
 }
-@media (max-width: 600px) { .choice { padding: 0; } .board { padding: 0; } }
-@media (max-width: 699px) { .choice + .choice { border-top: 1px solid var(--line); padding-top: 24px; } }
+@media (max-width: 600px) {
+  .hero h1 { font-size: 38px; }
+  .board-head .seg:not(#recTabs) { width: 100%; }
+  .board-head .seg:not(#recTabs) button { flex: 1; }
+  .ranks .dt { display: none; }
+  .ranks .hrs { font-size: 20px; }
+}
 </style>
 </head>
 <body>
-<button class="theme-btn corner" data-theme-toggle type="button" aria-label="Thème"></button>
 <div class="app">
+ <header class="appbar site">
+  <a class="brand" href="./" title="Accueil|Retour à la page d'accueil de Vélo Salon."><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
+  <div class="ab-r"><button class="theme-btn" data-theme-toggle type="button" aria-label="Thème"></button></div>
+ </header>
  <div class="maincol">
   <header class="hero">
-    <a class="brand" href="./" title="Accueil|Retour à la page d'accueil de Vélo Salon."><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
-    <h1>Rouler ensemble, chacun chez soi</h1>
+    <span class="eyebrow">Séances de home trainer en groupe</span>
+    <h1>Rouler ensemble, <span>chacun chez soi.</span></h1>
   </header>
 
   <section class="choices">
     <div class="choice">
+      <span class="label">Hôte</span>
       <h2>Animer une séance</h2>
       <div class="two">
         <a class="btn primary" id="newRoom" href="hote.html?nouvelle" title="Créer une nouvelle salle|Tu deviens l'hôte : importe une séance et invite les athlètes.">Créer une nouvelle salle</a>
@@ -164,6 +114,7 @@
       </form>
     </div>
     <div class="choice">
+      <span class="label">Athlète</span>
       <h2>Rejoindre une séance</h2>
       <p>Entre le code de la salle donné par l'hôte. La page te demande ensuite le PIN et ton prénom.</p>
       <form class="row" id="joinForm">
@@ -206,10 +157,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205b"></script>
-<script src="net.js?v=20261205b"></script>
-<script src="tips.js?v=20261205b"></script>
-<script src="map.js?v=20261205b"></script>
+<script src="config.js?v=20261205c"></script>
+<script src="net.js?v=20261205c"></script>
+<script src="tips.js?v=20261205c"></script>
+<script src="map.js?v=20261205c"></script>
 <script>
 (function () {
   'use strict';

@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205b">
-<script src="theme.js?v=20261205b"></script>
+<link rel="stylesheet" href="style.css?v=20261205c">
+<script src="theme.js?v=20261205c"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1600px; margin: 0 auto; display: grid; gap: 14px; }
@@ -41,16 +41,22 @@
 :fullscreen .grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 :fullscreen .card .w { font-size: 84px; }
 :fullscreen .card .name { font-size: 30px; }
+.top.appbar { align-items: center; }
+.top h1 { font-size: 22px; letter-spacing: -0.02em; }
+.card { border-radius: 12px; box-shadow: var(--shadow-xs); padding: 14px 16px 12px; }
+.card::before { height: 3px; }
+.card .name { font: 700 17px var(--body); letter-spacing: -0.01em; }
+.card .meta { font-size: 13.5px; }
+.card .st { font-size: 13px; }
+.now { font-size: 15px; color: var(--muted); }
+.now b { color: var(--fg); font-size: 28px; }
 </style>
 </head>
 <body>
 <div class="app">
-  <header class="top">
-    <div style="display:grid; gap:4px">
-      <a class="brand" href="./" title="Accueil|Retour à la page d'accueil de Vélo Salon."><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM · privé</small></span></a>
-      <h1>Tableau des watts</h1>
-    </div>
-    <div class="hdr-r"><div class="sumrow" id="sum"></div><button class="theme-btn" data-theme-toggle type="button" aria-label="Thème"></button></div>
+  <header class="top appbar">
+    <div class="ab-l"><a class="brand" href="./" title="Accueil|Retour à la page d'accueil de Vélo Salon."><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a><span class="vsep"></span><h1>Tableau des watts</h1></div>
+    <div class="ab-r"><div class="sumrow" id="sum"></div><button class="theme-btn" data-theme-toggle type="button" aria-label="Thème"></button></div>
   </header>
   <div class="tools">
     <span class="hint" id="roomInfo"></span>
@@ -72,10 +78,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205b"></script>
-<script src="ui.js?v=20261205b"></script>
-<script src="net.js?v=20261205b"></script>
-<script src="tips.js?v=20261205b"></script>
+<script src="config.js?v=20261205c"></script>
+<script src="ui.js?v=20261205c"></script>
+<script src="net.js?v=20261205c"></script>
+<script src="tips.js?v=20261205c"></script>
 <script>
 (function () {
   'use strict';
@@ -137,8 +143,6 @@
     const live = list.filter((r) => fresh(r) && r.status === 'ok');
     $('sum').innerHTML = [
       `<span class="chip${live.length ? ' live' : ''}">${live.length} / ${list.length} avec données</span>`,
-      `<span class="chip">${list.filter((r) => r.mode === 'read').length} avec appli</span>`,
-      `<span class="chip">${list.filter((r) => r.mode === 'erg').length} sur ce site</span>`,
       live.length ? `<span class="chip">Moyenne ${Math.round(live.reduce((a, r) => a + (r.power || 0), 0) / live.length)} W</span>` : '',
       unit === 'pct' && list.some((r) => !r.ftp) ? '<span class="chip">% FTP affiché seulement si l’athlète a donné sa FTP</span>' : '',
     ].join('');
@@ -172,7 +176,7 @@
         sc = zVar(zoneOf(r.power / r.ftp));
       } else if (ok) sc = 'var(--accent)';
       return `<div class="card${ok ? '' : ' off'}" style="--sc:${sc}">
-        <div class="head"><span class="name">${escapeHtml(r.name)}</span><span class="chip">${r.mode === 'erg' ? (r.erg === false ? 'Sur ce site · libre' : 'Sur ce site · ERG') : 'Avec appli'}</span></div>
+        <div class="head"><span class="name">${escapeHtml(r.name)}</span><span class="chip">${r.erg === false ? 'Libre' : 'ERG'}</span></div>
         <div class="w">${val(r, ok)}</div>
         <div class="meta"><span>${ok && r.cad != null ? r.cad + ' rpm' : '– rpm'}</span>${fresh(r) && r.hr ? `<span class="hr">♥ ${r.hr} bpm</span>` : ''}${extra}${r.mode === 'erg' && r.ftp ? `<span>FTP ${r.ftp} W${unit === 'pct' && ok && r.power != null ? ` · ${r.power} W` : ''}</span>` : ''}</div>
         <span class="st ${cls}">● ${st}</span>

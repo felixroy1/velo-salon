@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205b">
-<script src="theme.js?v=20261205b"></script>
+<link rel="stylesheet" href="style.css?v=20261205c">
+<script src="theme.js?v=20261205c"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { display: flex; flex-direction: column; gap: 14px; min-height: 100%; max-width: 1600px; margin: 0 auto; }
@@ -18,9 +18,6 @@
 .ident { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }
 .wname { font-family: var(--display); font-size: clamp(26px, 3vw, 36px); line-height: 1; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.roombar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.roombar .code { font: 700 20px var(--display); letter-spacing: .1em; }
-.roombar .sp { flex: 1; }
 
 .main { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; min-height: 0; }
 .now { display: grid; grid-template-rows: auto 1fr auto; gap: 8px; position: relative; overflow: hidden; }
@@ -58,23 +55,10 @@
 :root:fullscreen body, :root:-webkit-full-screen body { background: var(--bg); color: var(--fg); }
 .mapsel { font: 600 15px var(--body); padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
 .mapsel:disabled { opacity: .6; cursor: not-allowed; }
-.persobar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.persobar .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.persobar .seg button { border: none; border-radius: 0; padding: 9px 14px; }
-.persobar .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
 .perso { flex: 1; min-height: 0; }
 .perso iframe { display: block; width: 100%; height: max(640px, calc(100vh - 200px)); border: 1px solid var(--line); border-radius: 16px; background: var(--bg); }
 /* séance perso affichée : on masque les vues du groupe */
 .app.perso-on #mainSec, .app.perso-on #profileSec, .app.perso-on #emptyState, .app.perso-on #courseSec { display: none !important; }
-.setbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.setbar .label.sep { margin-left: 10px; }
-.setbar .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.setbar .seg button { border: none; border-radius: 0; padding: 9px 16px; }
-.setbar .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
-.setbar .modeseg button:disabled { opacity: .55; cursor: not-allowed; }
-.roombar .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.roombar .seg button { border: none; border-radius: 0; padding: 10px 16px; }
-.roombar .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
 .c-mode { font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: 13px; color: #9fd0ff; }
 .seg-dark { display: inline-flex; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; overflow: hidden; }
 .seg-dark button { border: none; border-radius: 0; padding: 6px 12px; background: #1b2430; color: #f2f5f8; font-size: 14px; }
@@ -88,34 +72,99 @@
 
 @media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr); } .remain { text-align: left; } }
 @media (prefers-reduced-motion: reduce) { .remain.hot { animation: none; } }
+
+/* ---------- en-tête et barre de commandes ---------- */
+.app { gap: 16px; }
+.top.appbar .ident { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.wname { font: 700 clamp(22px, 2.2vw, 28px)/1.15 var(--body); letter-spacing: -0.025em; }
+.roomtag { display: inline-flex; align-items: center; gap: 8px; padding: 0 6px 0 2px; }
+.roomtag .code { font: 700 18px/1 var(--display); letter-spacing: .12em; color: var(--fg); }
+.appbar { flex-wrap: nowrap; }
+.appbar .ab-l { flex: 1 1 auto; }
+@media (max-width: 900px) { .appbar { flex-wrap: wrap; } }
+.pagehead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-top: 4px; }
+.controlbar { display: flex; align-items: center; gap: 12px 20px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-xs); }
+.cb-set { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; min-width: 0; }
+.cb-f { display: inline-flex; align-items: center; gap: 10px; }
+.cb-run { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.cb-run #startBtn { min-width: 150px; }
+.cb-hints { display: none; }
+.mapsel { min-width: 210px; }
+.modeseg button:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 640px) {
+  .controlbar { padding: 12px; }
+  .cb-set { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; gap: 10px; }
+  .cb-f { display: grid; grid-template-columns: 96px minmax(0, 1fr); }
+  .cb-f .seg { justify-self: start; }
+  .mapsel { min-width: 0; width: 100%; }
+  .cb-run { justify-content: flex-start; }
+}
+
+
+/* ---------- séance ---------- */
+.now { padding: 20px 26px 22px 30px; }
+.now::before { width: 5px; }
+.state { top: 16px; right: 20px; font: 700 12px var(--body); letter-spacing: .08em; padding: 5px 10px; border-radius: 6px; }
+.sub { font-size: 16px; }
+.next ol { gap: 6px; }
+.next li { background: transparent; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; grid-template-columns: 4px minmax(0, 1fr) auto; }
+.next li .sw { width: 4px; border-radius: 2px; }
+.next li .n { font-size: 26px; }
+.next li .t { font-size: 22px; color: var(--muted); }
+.next li:first-child { outline: none; background: var(--surface-2); border-color: color-mix(in srgb, var(--zc) 45%, var(--line)); }
+.foot { font-size: 14px; color: var(--muted); }
+.foot b { font-size: 22px; color: var(--fg); }
+.empty { padding: clamp(36px, 9vh, 96px) 22px; gap: 12px; }
+.empty h2 { font-size: clamp(22px, 2.4vw, 28px); letter-spacing: -0.02em; }
+.empty p { font-size: 15px; }
+.empty .big-ic { width: 44px; height: 44px; padding: 10px; box-sizing: content-box; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
+.emptybtns { margin-top: 6px; }
+.invite h2 { font-size: 20px; }
+.invite { gap: 16px; }
+.invite .row { gap: 6px; }
+.invite .val { font: 600 14px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; display: block; }
+.invite .row > span:last-child:not(.val) { display: flex; align-items: center; gap: 8px; }
+.invite .row > span:last-child:not(.val) .val { flex: 1; }
+.invite .btns { padding-top: 4px; }
+.invite .pin { font: 700 34px/1 var(--display); letter-spacing: .32em; background: none; border: none; padding: 2px 0; }
 </style>
 </head>
 <body>
 <div class="app">
-  <header class="top">
-    <div class="ident">
+  <header class="top appbar">
+    <div class="ab-l">
       <a class="brand" href="./" title="Accueil|Retour à la page d'accueil de Vélo Salon."><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
-      <h1 class="wname" id="wname">Séance</h1>
-      <div class="chips" id="chips"></div>
+      <span class="vsep"></span>
+      <div class="roomtag"><span class="label" title="Code de la salle|Les athlètes entrent ce code et le PIN pour te rejoindre.">Salle</span><span class="code" id="roomCode">…</span>
+    <span class="chip" id="ridersChip">Connexion…</span></div>
     </div>
-    <div class="actions">
+    <div class="ab-r">
+      <button id="inviteBtn" disabled title="Inviter les athlètes|Copier le lien (code et PIN inclus), copier le PIN, changer le PIN ou voir ton code hôte.">Inviter les athlètes</button>
+      <a class="btn" id="boardLink" href="tableau.html" target="_blank" rel="noopener" title="Tableau des watts|Ouvre dans un nouvel onglet ton tableau privé avec les watts de chacun. À garder pour toi : ne le partage pas à l'écran.">Tableau des watts ↗</a>
+      <span class="vsep"></span>
+      <button class="theme-btn" data-theme-toggle type="button" aria-label="Thème"></button>
+      <button id="soundBtn" class="icon-btn" aria-label="Son" aria-pressed="true" title="Son|Bips de fin d'intervalle et décompte 3-2-1 sur cet ordinateur.">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path id="waves" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+        <span class="lbltxt" id="soundTxt">Son activé</span>
+      </button>
+      <button id="fsBtn" class="icon-btn" aria-label="Plein écran" title="Plein écran|Idéal pour partager l'écran dans Meet. Touche Échap pour sortir.">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+        <span class="lbltxt">Plein écran</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="pagehead">
+    <div class="ident"><h1 class="wname" id="wname">Séance</h1><div class="chips" id="chips"></div></div>
+    <div class="cb-run">
       <label class="btn" id="importBtn" title="Importer une séance|Choisis un fichier .zwo (TrainingPeaks : Exporter → ZWO). Impossible de changer pendant la séance.">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-        Importer une séance (.zwo)
+        Importer un .zwo
         <input type="file" id="file" accept=".zwo,.erg,.mrc,.fit">
       </label>
       <button id="freeBtn" title="Sortie libre|Roulez ensemble sur le parcours sans séance imposée. Chacun choisit : la résistance suit la pente du parcours, ou ERG à la puissance qu'il veut.">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18l5-7 4 4 4-6 5 9"/></svg>
         Sortie libre
-      </button>
-      <button class="theme-btn" data-theme-toggle type="button" aria-label="Thème"></button>
-      <button id="soundBtn" aria-pressed="true" title="Son|Bips de fin d'intervalle et décompte 3-2-1 sur cet ordinateur.">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path id="waves" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
-        <span id="soundTxt">Son activé</span>
-      </button>
-      <button id="fsBtn" title="Plein écran|Idéal pour partager l'écran dans Meet. Touche Échap pour sortir.">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
-        Plein écran
       </button>
       <button id="changeBtn" hidden title="Changer la séance|Passe à une autre séance .zwo ou en sortie libre sans arrêter. Le temps, la distance, les stats et le fichier .FIT de chacun continuent.">Changer la séance</button>
       <button id="endBtn" hidden title="Terminer la séance|Arrête la séance pour tout le monde. Chaque athlète peut alors télécharger son fichier .FIT. Une séance avec intervalles se termine aussi toute seule à la fin.">Terminer la séance</button>
@@ -126,37 +175,28 @@
       </button>
       <button id="startBtn" class="primary" title="Démarrer / Pause|Lance le décompte 3-2-1 en même temps chez tous les athlètes, puis met en pause ou reprend.">Démarrer (3, 2, 1)</button>
     </div>
-  </header>
-
-  <div class="roombar">
-    <span class="label" title="Code de la salle|Les athlètes entrent ce code et le PIN pour te rejoindre.">Salle</span><span class="code" id="roomCode">…</span>
-    <span class="chip" id="ridersChip">Connexion…</span>
-    <span class="sp"></span>
-    <button id="inviteBtn" disabled title="Inviter les athlètes|Copier le lien (code et PIN inclus), copier le PIN, changer le PIN ou voir ton code hôte.">Inviter les athlètes</button>
-    <a class="btn" id="boardLink" href="tableau.html" target="_blank" rel="noopener" title="Tableau des watts|Ouvre dans un nouvel onglet ton tableau privé avec les watts de chacun. À garder pour toi : ne le partage pas à l'écran.">Tableau des watts ↗</a>
   </div>
 
-  <div class="setbar">
-    <label class="label" for="mapSel" title="Parcours|Le parcours affiché sur la carte de tout le monde. Verrouillé pendant la séance.">Parcours</label>
-    <select id="mapSel" class="mapsel" title="Parcours|Le parcours affiché sur la carte de tout le monde. Verrouillé pendant la séance."></select>
-    <span class="label sep" title="Mode|Course : chacun avance selon ses watts.
+  <div class="controlbar">
+    <div class="cb-set">
+      <div class="cb-f"><label class="label" for="mapSel" title="Parcours|Le parcours affiché sur la carte de tout le monde. Verrouillé pendant la séance.">Parcours</label>
+    <select id="mapSel" class="mapsel" title="Parcours|Le parcours affiché sur la carte de tout le monde. Verrouillé pendant la séance."></select></div>
+      <div class="cb-f"><span class="label" title="Mode|Course : chacun avance selon ses watts.
 Groupe : tout le monde ensemble, vitesse selon les watts moyens.
 Verrouillé pendant la séance.">Mode</span>
-    <div class="seg modeseg" role="group" aria-label="Mode de la course (verrouillé pendant la séance)"><button id="mRace" aria-pressed="true" title="Mode Course|Chacun avance selon ses propres watts et la pente : le plus fort passe devant. Les meilleurs temps au tour sont enregistrés.">Course</button><button id="mGroup" aria-pressed="false" title="Mode Groupe|Tout le monde roule ensemble en peloton. La vitesse vient des watts moyens du groupe et de la pente.">Groupe</button></div>
-    <span class="label sep" title="Vue|Ce qui s'affiche à l'écran : le graphique de la séance ou la carte. Change quand tu veux, même pendant la séance.">Vue</span>
+    <div class="seg modeseg" role="group" aria-label="Mode de la course (verrouillé pendant la séance)"><button id="mRace" aria-pressed="true" title="Mode Course|Chacun avance selon ses propres watts et la pente : le plus fort passe devant. Les meilleurs temps au tour sont enregistrés.">Course</button><button id="mGroup" aria-pressed="false" title="Mode Groupe|Tout le monde roule ensemble en peloton. La vitesse vient des watts moyens du groupe et de la pente.">Groupe</button></div></div>
+      <div class="cb-f"><span class="label" title="Vue|Ce qui s'affiche à l'écran : le graphique de la séance ou la carte. Change quand tu veux, même pendant la séance.">Vue</span>
     <div class="seg" role="group" aria-label="Vue">
       <button id="vSeance" aria-pressed="true" title="Vue Séance|Le graphique de la séance avec l'intervalle en cours. Change de vue quand tu veux, même pendant la séance.">Séance</button><button id="vCourse" aria-pressed="false" title="Vue Carte|La carte du parcours avec tous les coureurs. Change de vue quand tu veux, même pendant la séance.">Carte</button>
-    </div>
-    <span class="hint" id="setHint">Course : chacun avance selon ses watts · Groupe : tout le monde ensemble, vitesse selon les watts moyens.</span>
-  </div>
-
-  <div class="persobar">
-    <span class="label" title="Mon entraînement|Choisis entre la vue du groupe (à partager) et ta propre séance d'athlète.">Mon entraînement</span>
+    </div></div>
+      <div class="cb-f"><span class="label" title="Mon entraînement|Choisis entre la vue du groupe (à partager) et ta propre séance d'athlète.">Mon entraînement</span>
     <div class="seg" role="group" aria-label="Vue du groupe ou séance perso">
       <button id="pOff" aria-pressed="true" title="Vue du groupe|Ce que tu partages à l'écran : la séance ou la carte de tout le groupe.">Vue du groupe</button><button id="pOn" aria-pressed="false" title="Ma séance perso|Ton propre écran d'athlète : connecte ton home trainer et roule avec les autres.">Ma séance perso</button>
+    </div></div>
     </div>
-    <span class="hint" id="persoHint">Roule toi aussi : connecte ton home trainer et apparais dans le classement comme les athlètes.</span>
+    <div class="cb-hints"><span class="hint" id="setHint">Course : chacun avance selon ses watts · Groupe : tout le monde ensemble, vitesse selon les watts moyens.</span> <span class="hint" id="persoHint">Roule toi aussi : connecte ton home trainer et apparais dans le classement comme les athlètes.</span></div>
   </div>
+
   <section id="persoSec" class="perso" hidden>
     <iframe id="persoFrame" title="Ma séance perso" allow="bluetooth; fullscreen; screen-wake-lock; autoplay"></iframe>
   </section>
@@ -275,12 +315,12 @@ Verrouillé pendant la séance.">Mode</span>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205b"></script>
-<script src="workout.js?v=20261205b"></script>
-<script src="ui.js?v=20261205b"></script>
-<script src="net.js?v=20261205b"></script>
-<script src="tips.js?v=20261205b"></script>
-<script src="map.js?v=20261205b"></script>
+<script src="config.js?v=20261205c"></script>
+<script src="workout.js?v=20261205c"></script>
+<script src="ui.js?v=20261205c"></script>
+<script src="net.js?v=20261205c"></script>
+<script src="tips.js?v=20261205c"></script>
+<script src="map.js?v=20261205c"></script>
 <script>
 (function () {
   'use strict';

@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205b">
-<script src="theme.js?v=20261205b"></script>
+<link rel="stylesheet" href="style.css?v=20261205c">
+<script src="theme.js?v=20261205c"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
@@ -126,11 +126,37 @@ form { display: grid; gap: 14px; }
 .srow .sval.on { color: var(--ok); font-weight: 700; }
 @media (max-width: 520px) { .srow { grid-template-columns: minmax(0, 1fr) auto; } .srow .sval { grid-column: 1; text-align: left; } .srow button { grid-row: 1 / span 2; grid-column: 2; } }
 @media (prefers-reduced-motion: reduce) { .remain.hot { animation: none; } }
+
+/* ---------- habillage ---------- */
+.app { gap: 18px; }
+.screen.narrow, .narrow { max-width: 500px; }
+#sJoin, #sMode, #sConnect { padding-top: clamp(8px, 4vh, 40px); }
+.screen > h1, .narrow > h1 { font-size: clamp(26px, 3vw, 32px); }
+.lead { font-size: 15.5px; }
+form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
+.status { font-weight: 600; font-size: 14.5px; padding: 10px 12px 10px 16px; }
+.dot { width: 10px; height: 10px; }
+.tile { border-radius: 12px; box-shadow: var(--shadow-xs); padding: 14px 18px; }
+.tile.hero::before { width: 5px; }
+.tile.hero { padding: 18px 22px 18px 26px; }
+.ride { gap: 14px; }
+.ride .toolbar { gap: 10px 18px; padding: 10px 12px; }
+.stepper { gap: 4px; }
+.stepper button { width: 34px; min-height: 34px; padding: 0; font-size: 18px; }
+.stepper output { font-size: 21px; min-width: 58px; }
+.stepper input { width: 80px !important; font-size: 19px; padding: 5px 8px; min-height: 34px; }
+.next div { background: transparent; border: 1px solid var(--line); border-radius: 10px; grid-template-columns: 4px minmax(0, 1fr) auto; }
+.next .sw { border-radius: 2px; }
+.next b { font-size: 21px; }
+.sensors { gap: 8px; }
+.srow { padding: 10px 0; }
+.apple.ios { border: 1px solid color-mix(in srgb, var(--brand2) 45%, var(--line)); background: color-mix(in srgb, var(--brand2) 5%, var(--surface)); }
+.export { border-left: 3px solid var(--ok); }
 </style>
 </head>
 <body>
 <div class="app">
-  <header class="top">
+  <header class="top appbar">
     <a class="brand" href="./" title="Accueil|Retour à la page d'accueil de Vélo Salon."><img class="logo-light" src="logo-marine.png" alt="Triathlon Université de Montréal" width="243" height="256"><img class="logo-dark" src="logo-bleu.png" alt="" width="243" height="256"><span class="bt"><b>Vélo Salon</b><small>Triathlon UdeM</small></span></a>
     <div class="hdr-r">
       <div class="who" id="who" hidden>
@@ -333,13 +359,13 @@ form { display: grid; gap: 14px; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205b"></script>
-<script src="ui.js?v=20261205b"></script>
-<script src="net.js?v=20261205b"></script>
-<script src="tips.js?v=20261205b"></script>
-<script src="ble.js?v=20261205b"></script>
-<script src="map.js?v=20261205b"></script>
-<script src="fit.js?v=20261205b"></script>
+<script src="config.js?v=20261205c"></script>
+<script src="ui.js?v=20261205c"></script>
+<script src="net.js?v=20261205c"></script>
+<script src="tips.js?v=20261205c"></script>
+<script src="ble.js?v=20261205c"></script>
+<script src="map.js?v=20261205c"></script>
+<script src="fit.js?v=20261205c"></script>
 <script>
 (function () {
   'use strict';
