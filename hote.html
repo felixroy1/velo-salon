@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261204d">
-<script src="theme.js?v=20261204d"></script>
+<link rel="stylesheet" href="style.css?v=20261205a">
+<script src="theme.js?v=20261205a"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { display: flex; flex-direction: column; gap: 14px; min-height: 100%; max-width: 1600px; margin: 0 auto; }
@@ -104,7 +104,7 @@
         Importer une séance (.zwo)
         <input type="file" id="file" accept=".zwo,.erg,.mrc,.fit">
       </label>
-      <button id="freeBtn" title="Sortie libre|Roulez ensemble sur le parcours sans séance imposée. Chacun roule à son rythme et la résistance suit la pente du parcours.">
+      <button id="freeBtn" title="Sortie libre|Roulez ensemble sur le parcours sans séance imposée. Chacun choisit : la résistance suit la pente du parcours, ou ERG à la puissance qu'il veut.">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18l5-7 4 4 4-6 5 9"/></svg>
         Sortie libre
       </button>
@@ -168,7 +168,7 @@ Verrouillé pendant la séance.">Mode</span>
     <p>Fichier <strong>.zwo</strong> : dans TrainingPeaks, ouvre la séance → <em>Exporter</em> → <em>ZWO</em>. Tu peux aussi glisser le fichier n'importe où sur cette page.</p>
     <div class="emptybtns">
       <label class="btn primary" title="Choisir une séance|Fichier .zwo exporté de TrainingPeaks (Exporter → ZWO).">Choisir le fichier .zwo<input type="file" id="file2" accept=".zwo,.erg,.mrc,.fit"></label>
-      <button id="freeBtn2" title="Sortie libre|Pas de séance imposée : chacun roule à son rythme sur le parcours et la résistance suit la pente.">Sortie libre (sans séance)</button>
+      <button id="freeBtn2" title="Sortie libre|Pas de séance imposée : chacun roule à son rythme sur le parcours, avec la résistance qui suit la pente ou en ERG à sa puissance.">Sortie libre (sans séance)</button>
     </div>
     <p class="hint">Les athlètes déjà connectés verront la séance apparaître dès qu'elle sera importée.</p>
   </section>
@@ -261,12 +261,12 @@ Verrouillé pendant la séance.">Mode</span>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261204d"></script>
-<script src="workout.js?v=20261204d"></script>
-<script src="ui.js?v=20261204d"></script>
-<script src="net.js?v=20261204d"></script>
-<script src="tips.js?v=20261204d"></script>
-<script src="map.js?v=20261204d"></script>
+<script src="config.js?v=20261205a"></script>
+<script src="workout.js?v=20261205a"></script>
+<script src="ui.js?v=20261205a"></script>
+<script src="net.js?v=20261205a"></script>
+<script src="tips.js?v=20261205a"></script>
+<script src="map.js?v=20261205a"></script>
 <script>
 (function () {
   'use strict';
@@ -393,7 +393,7 @@ Verrouillé pendant la séance.">Mode</span>
     $('courseSec').classList.toggle('free-ride', !!(W && W.free)); $('cZoneSub').textContent = W && W.free ? 'Chacun roule à son rythme' : '% de la FTP de chacun';
     if (W && W.free && !o.done) { // sortie libre : pas de cible, temps écoulé
       $('cNowLbl').textContent = 'Sortie libre'; $('cPctBig').innerHTML = 'Libre'; $('cRem').textContent = fmt(o.t); $('cRem').classList.remove('hot');
-      $('cZone').textContent = 'Sortie libre'; $('cNext').textContent = 'Pas d’intervalles · résistance selon la pente'; $('cTime').textContent = 'Libre';
+      $('cZone').textContent = 'Sortie libre'; $('cNext').textContent = 'Pas d’intervalles · pente ou ERG au choix'; $('cTime').textContent = 'Libre';
     }
     const rel = (r) => (rankUnit === 'pct' && r.ftp ? (r.watts || 0) / r.ftp : (r.watts || 0)); // en mode Groupe : tri selon l'unité choisie
     const order = grpF ? list.slice().sort((a, b) => rel(b) - rel(a)) : list.slice().sort((a, b) => b.dist - a.dist); const lead = order[0];
@@ -460,7 +460,7 @@ Verrouillé pendant la séance.">Mode</span>
   function showNotice(html, isError) { $('notices').innerHTML = `<div class="notice${isError ? ' error' : ''}">${html}</div>`; }
 
   function renderChips() {
-    if (W.free) { $('chips').innerHTML = '<span class="chip">Sans séance imposée</span><span class="chip">Résistance selon la pente</span>'; return; }
+    if (W.free) { $('chips').innerHTML = '<span class="chip">Sans séance imposée</span><span class="chip">Pente ou ERG au choix</span>'; return; }
     const st = Workout.stats(raw, refFtp);
     const chips = [fmt(W.total), `${W.segments.length} intervalles`];
     if (st.IF) chips.push(`IF ${st.IF.toFixed(2).replace('.', ',')}`, `≈ ${Math.round(st.TSS)} TSS`);
@@ -558,7 +558,7 @@ Verrouillé pendant la séance.">Mode</span>
     if (W.free && !done) {
       $('nowLabel').textContent = started ? 'Sortie libre en cours' : 'Sortie libre'; $('nowIdx').textContent = '';
       $('pct').textContent = 'Libre'; $('remainLabel').textContent = 'Temps écoulé'; $('remain').textContent = fmt(t); $('remain').classList.remove('hot');
-      $('sub').innerHTML = '<span class="zone">Sortie libre</span><span>Chacun roule à son rythme</span><span>La résistance suit la pente du parcours</span>';
+      $('sub').innerHTML = '<span class="zone">Sortie libre</span><span>Chacun roule à son rythme</span><span>Pente du parcours ou ERG, au choix de chacun</span>';
       $('ibar').style.width = '0%'; $('nowPanel').style.setProperty('--zc', 'var(--z2)');
     } else if (done) {
       $('nowLabel').textContent = 'Séance terminée'; $('nowIdx').textContent = '';

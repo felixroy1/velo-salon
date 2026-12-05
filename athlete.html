@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261204d">
-<script src="theme.js?v=20261204d"></script>
+<link rel="stylesheet" href="style.css?v=20261205a">
+<script src="theme.js?v=20261205a"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
@@ -240,7 +240,7 @@ form { display: grid; gap: 14px; }
           <input type="number" id="ftpLive" min="60" max="600" inputmode="numeric" aria-label="FTP en watts" title="FTP|Ta FTP en watts : toutes les cibles de la séance en dépendent.">
           <span class="hint">W</span>
         </label>
-        <span class="stepper" title="Fait monter ou descendre ta FTP par pas de 5 %">
+        <span class="stepper" id="iBox" title="Fait monter ou descendre ta FTP par pas de 5 %">
           <span class="label" title="Intensité|Rends toute la séance plus facile ou plus difficile, par paliers de 5 %.">Intensité</span>
           <button id="iMinus" aria-label="Baisser l'intensité de 5 %" title="Intensité −5 %|Baisse toutes tes cibles de 5 % (change ta FTP).">−</button>
           <output id="iVal">100 %</output>
@@ -290,7 +290,7 @@ form { display: grid; gap: 14px; }
             </div>
             <div class="c-prof">
               <div class="top"><span><span class="lbl">Suivant</span>&nbsp; <span id="cNext">–</span></span><span><span class="lbl">Durée</span>&nbsp; <b id="cTime">0:00</b></span></div>
-              <div class="chartwrap"><canvas id="cProf" aria-label="Profil de la séance avec ta position"></canvas></div><div class="c-freemsg"><b>Sortie libre</b><span>Pas d’intervalles : chacun roule à son rythme. En côte, la résistance augmente ; en descente, elle diminue.</span></div>
+              <div class="chartwrap"><canvas id="cProf" aria-label="Profil de la séance avec ta position"></canvas></div><div class="c-freemsg"><b>Sortie libre</b><span id="cFreeMsg">Pas d’intervalles : chacun roule à son rythme. En côte, la résistance augmente ; en descente, elle diminue.</span></div>
             </div>
             <div class="c-dist">
               <div><span class="lbl">Temps écoulé</span><div><b id="cEl">0:00</b></div></div>
@@ -333,13 +333,13 @@ form { display: grid; gap: 14px; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261204d"></script>
-<script src="ui.js?v=20261204d"></script>
-<script src="net.js?v=20261204d"></script>
-<script src="tips.js?v=20261204d"></script>
-<script src="ble.js?v=20261204d"></script>
-<script src="map.js?v=20261204d"></script>
-<script src="fit.js?v=20261204d"></script>
+<script src="config.js?v=20261205a"></script>
+<script src="ui.js?v=20261205a"></script>
+<script src="net.js?v=20261205a"></script>
+<script src="tips.js?v=20261205a"></script>
+<script src="ble.js?v=20261205a"></script>
+<script src="map.js?v=20261205a"></script>
+<script src="fit.js?v=20261205a"></script>
 <script>
 (function () {
   'use strict';
@@ -469,11 +469,13 @@ form { display: grid; gap: 14px; }
   let intensity = me.intensity || 1;
   let ergOn = me.erg !== false, slope = me.slope ?? 1, lastSlope = null;
   let slopeAdj = 0, lastSlopeAt = 0, curSlope = null; // sortie libre : ajustement ajouté à la pente du parcours
+  let freeErg = !!me.freeErg, freeW = me.freeW || 0;  // sortie libre en ERG : puissance fixe choisie par l'athlète
+  const freeWatts = () => freeW || (freeW = Math.max(50, Math.round(((me.ftp || 200) * 0.65) / 5) * 5));
   let lastTarget = null, lastSentAt = 0;
   const countdown = UI.makeCountdown($('count'), $('countNum'));
   const beeps = UI.makeIntervalBeeper();
   let profile = null;
-  const saveMe = () => store.set('athlete', JSON.stringify(Object.assign(me, { mode, intensity, erg: ergOn, slope })));
+  const saveMe = () => store.set('athlete', JSON.stringify(Object.assign(me, { mode, intensity, erg: ergOn, slope, freeErg, freeW })));
   const riderPath = () => `${Net.room(room.key)}/riders/${Net.uid}`;
 
   function show(id) { ['sJoin', 'sMode', 'sConnect', 'sRide'].forEach((s) => { $(s).hidden = s !== id; }); scrollTo(0, 0); }
@@ -525,9 +527,11 @@ form { display: grid; gap: 14px; }
       if (!W || W._sig !== sig) { W = { name: v.workout.name, total: v.workout.total, segments: segs, free: !!v.workout.free, _sig: sig }; if (profile) profile.set(W); if (cProfile) cProfile.set(W); syncControl(); }
     } else if (W) { W = null; syncControl(); }
   }
-  // Sortie libre (pas de séance imposée) : pas d'ERG, la résistance suit la pente du parcours
+  // Sortie libre (pas de séance imposée) : au choix, la résistance suit la pente du parcours (Pente)
+  // ou la page tient une puissance fixe choisie par l'athlète (ERG)
   const isFree = () => !!(W && W.free);
-  const ergEff = () => ergOn && !isFree();
+  const ergEff = () => (isFree() ? freeErg : ergOn);
+  const freeErgOn = () => isFree() && freeErg;
 
   // ---------- 2. Mode
   function goMode() {
@@ -681,16 +685,37 @@ form { display: grid; gap: 14px; }
   $('iPlus').addEventListener('click', () => { intensity = Math.min(1.5, Math.round((intensity + 0.05) * 100) / 100); saveMe(); syncIntensity(); });
   function syncControl() {
     if (!$('cErg')) return;
-    if (isFree()) { // sortie libre : pas de cible, la page règle la pente selon le parcours
-      const canS = !trainer || trainer.slopeSupported !== false;
-      $('cErg').parentElement.hidden = true; $('slopeBox').hidden = noControl || !canS;
-      $('slopeLbl').textContent = 'Ajustement';
-      $('sVal').textContent = `${slopeAdj > 0 ? '+' : slopeAdj < 0 ? '−' : '±'}${Math.abs(slopeAdj)} %`;
-      $('cHint').textContent = noControl || !canS
-        ? 'Sortie libre : roule à ton rythme (la pente ne peut pas être réglée sur ce home trainer).'
-        : 'Sortie libre : la résistance suit la pente du parcours. − et + enlèvent ou ajoutent de la pente.';
+    $('iBox').hidden = isFree(); // l'intensité ne sert qu'aux cibles d'une séance
+    if (isFree()) { // sortie libre : ERG (puissance fixe) ou Pente (la résistance suit le parcours)
+      const canE = !trainer || trainer.ergSupported !== false, canS = !trainer || trainer.slopeSupported !== false;
+      if (!noControl && !canE && freeErg) { freeErg = false; return syncControl(); }
+      $('cErg').parentElement.hidden = noControl; $('cErg').hidden = !canE;
+      $('cErg').setAttribute('aria-pressed', String(freeErg)); $('cFree').setAttribute('aria-pressed', String(!freeErg));
+      $('cErg').title = 'ERG|La page tient la puissance que tu choisis avec − et +, peu importe la pente et ta cadence. En côte, tu ralentis.';
+      $('cFree').textContent = 'Pente'; $('cFree').title = 'Pente|La résistance suit la pente du parcours : plus dur en côte, plus facile en descente. − et + ajoutent ou enlèvent de la pente.';
+      if (freeErg) {
+        $('slopeBox').hidden = noControl;
+        $('slopeLbl').textContent = 'Puissance'; $('slopeLbl').title = 'Puissance|La puissance que la page te fait tenir, en watts. − et + la changent de 5 W.';
+        $('sVal').textContent = `${freeWatts()} W`;
+        $('sMinus').setAttribute('aria-label', 'Baisser la puissance de 5 W'); $('sMinus').title = 'Puissance −5 W|Rend le pédalage plus facile.';
+        $('sPlus').setAttribute('aria-label', 'Augmenter la puissance de 5 W'); $('sPlus').title = 'Puissance +5 W|Rend le pédalage plus difficile.';
+        $('cHint').textContent = noControl ? 'Sortie libre : roule à ton rythme (pilotage non disponible sur ce home trainer).'
+          : 'Sortie libre en ERG : la page tient ta puissance, avec une montée progressive au départ. − et + changent les watts.';
+      } else {
+        $('slopeBox').hidden = noControl || !canS;
+        $('slopeLbl').textContent = 'Ajustement'; $('slopeLbl').title = 'Ajustement|Ajouté à la pente du parcours : + rend tout plus dur, − plus facile.';
+        $('sVal').textContent = `${slopeAdj > 0 ? '+' : slopeAdj < 0 ? '−' : '±'}${Math.abs(slopeAdj)} %`;
+        setSlopeTips();
+        $('cHint').textContent = noControl || !canS
+          ? 'Sortie libre : roule à ton rythme (la pente ne peut pas être réglée sur ce home trainer).'
+          : 'Sortie libre : la résistance suit la pente du parcours. − et + enlèvent ou ajoutent de la pente.';
+      }
       lastTarget = null; lastSlope = null; return;
     }
+    $('cFree').textContent = 'Libre'; $('cFree').title = 'Libre|Tu gères toi-même ta puissance. Tu peux régler une pente avec − et +.';
+    $('cErg').title = 'ERG|La page règle la résistance pour que tu tiennes la puissance cible, peu importe ta cadence.';
+    $('slopeLbl').title = 'Pente|Une pente fixe que tu choisis : les côtes du parcours ne changent pas la résistance, seulement ta vitesse.';
+    setSlopeTips();
     $('slopeLbl').textContent = 'Pente';
     $('cErg').setAttribute('aria-pressed', String(ergOn)); $('cFree').setAttribute('aria-pressed', String(!ergOn));
     $('cHint').textContent = ergOn
@@ -708,10 +733,20 @@ form { display: grid; gap: 14px; }
     } else $('cErg').parentElement.hidden = false;
     lastTarget = null; lastSlope = null;
   }
-  $('cErg').addEventListener('click', () => { ergOn = true; softReset(); saveMe(); syncControl(); });
-  $('cFree').addEventListener('click', () => { ergOn = false; saveMe(); syncControl(); });
-  $('sMinus').addEventListener('click', () => { if (isFree()) slopeAdj = Math.max(-5, slopeAdj - 1); else slope = Math.max(-5, slope - 1); saveMe(); syncControl(); });
-  $('sPlus').addEventListener('click', () => { if (isFree()) slopeAdj = Math.min(10, slopeAdj + 1); else slope = Math.min(15, slope + 1); saveMe(); syncControl(); });
+  function setSlopeTips() {
+    $('sMinus').setAttribute('aria-label', 'Baisser la pente de 1 %'); $('sMinus').title = 'Pente −1 %|Rend le pédalage plus facile.';
+    $('sPlus').setAttribute('aria-label', 'Augmenter la pente de 1 %'); $('sPlus').title = 'Pente +1 %|Rend le pédalage plus difficile.';
+  }
+  $('cErg').addEventListener('click', () => { if (isFree()) freeErg = true; else ergOn = true; softReset(); saveMe(); syncControl(); });
+  $('cFree').addEventListener('click', () => { if (isFree()) freeErg = false; else ergOn = false; saveMe(); syncControl(); });
+  const stepCtl = (dir) => {
+    if (freeErgOn()) freeW = Math.max(50, Math.min(1000, freeWatts() + dir * 5));
+    else if (isFree()) slopeAdj = Math.max(-5, Math.min(10, slopeAdj + dir));
+    else slope = Math.max(-5, Math.min(15, slope + dir));
+    saveMe(); syncControl();
+  };
+  $('sMinus').addEventListener('click', () => stepCtl(-1));
+  $('sPlus').addEventListener('click', () => stepCtl(1));
   // ---------- Plein écran (zone de séance)
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   const canFs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
@@ -774,7 +809,8 @@ form { display: grid; gap: 14px; }
 
     let target = null;
     if (mode === 'erg' && W && me.ftp) {
-      if (sess.state === 'running' && cd <= 0 && !done && pNow != null) target = Math.round(pNow * me.ftp * intensity);
+      if (sess.state === 'running' && cd <= 0 && !done && freeErgOn()) target = freeWatts();
+      else if (sess.state === 'running' && cd <= 0 && !done && pNow != null) target = Math.round(pNow * me.ftp * intensity);
       else if (sess.state === 'paused' || done) target = Math.round(me.ftp * 0.4);
     }
     const running = !!(sess && sess.state === 'running' && cd <= 0 && !done);
@@ -827,11 +863,25 @@ form { display: grid; gap: 14px; }
         $('eHero').style.setProperty('--zc', 'var(--z2)');
         $('eTargetLbl').textContent = 'Pente du parcours'; $('eTarget').innerHTML = `${gF >= 0.05 ? '+' : gF <= -0.05 ? '−' : ''}${nf(Math.abs(gF), 1)}<small style="font-size:.4em;margin-left:.06em">%</small>`;
         $('eRemainLbl').textContent = 'Temps écoulé'; $('eRemain').textContent = fmt(t); $('eRemain').parentElement.classList.remove('hot');
-        const fb = ['<span class="zone" style="--zc:var(--z2)">Sortie libre</span>', '<span>Roule à ton rythme</span>'];
-        fb.push(noControl ? '<span>Pente non réglable sur ce home trainer</span>' : `<span>La résistance suit la pente${slopeAdj ? ` (${slopeAdj > 0 ? '+' : '−'}${Math.abs(slopeAdj)} %)` : ''}</span>`);
+        const fb = ['<span class="zone" style="--zc:var(--z2)">Sortie libre</span>'];
+        $('eDelta').textContent = '';
+        if (freeErgOn() && !noControl) {
+          const fw = freeWatts();
+          $('eTargetLbl').textContent = 'Cible'; $('eTarget').innerHTML = `${fw}<small style="font-size:.4em;margin-left:.06em">W</small>`;
+          fb.push(`<span>ERG · pente ${gF >= 0.05 ? '+' : gF <= -0.05 ? '−' : ''}${nf(Math.abs(gF), 1)} %</span>`);
+          if (running && sendW != null && sendW < fw) fb.push(`<span class="chip">Montée progressive : ${sendW} → ${fw} W</span>`);
+          if (pw != null && running) {
+            const d = (pw - fw) / fw; $('eDelta').className = Math.abs(d) <= 0.05 ? 'delta-ok' : Math.abs(d) <= 0.1 ? 'delta-warn' : 'delta-bad';
+            $('eDelta').textContent = `${d >= 0 ? '+' : ''}${Math.round(d * 100)} % par rapport à la cible`;
+          }
+          $('eNext').innerHTML = '<span class="hint">Pas d’intervalles : la page tient ta puissance. Change-la avec − et +. En côte, tu ralentis ; en descente, tu accélères.</span>';
+        } else {
+          fb.push('<span>Roule à ton rythme</span>');
+          fb.push(noControl ? '<span>Pente non réglable sur ce home trainer</span>' : `<span>La résistance suit la pente${slopeAdj ? ` (${slopeAdj > 0 ? '+' : '−'}${Math.abs(slopeAdj)} %)` : ''}</span>`);
+          $('eNext').innerHTML = '<span class="hint">Pas d’intervalles : roule à ton rythme. En côte, ça devient plus dur ; en descente, plus facile.</span>';
+        }
         if (stateTxt) fb.push(`<span class="chip">${escapeHtml(stateTxt)}</span>`);
-        $('eSub').innerHTML = fb.join(''); $('eBar').style.width = '0%'; $('eDelta').textContent = '';
-        $('eNext').innerHTML = '<span class="hint">Pas d’intervalles : roule à ton rythme. En côte, ça devient plus dur ; en descente, plus facile.</span>';
+        $('eSub').innerHTML = fb.join(''); $('eBar').style.width = '0%';
       }
       // --- distance virtuelle (remise à zéro à chaque nouveau départ)
       const nowP = performance.now(); const dtD = lastDistAt ? Math.min((nowP - lastDistAt) / 1000, 1) : 0; lastDistAt = nowP;
@@ -844,7 +894,7 @@ form { display: grid; gap: 14px; }
       trackLap(t, running);
       if (view === 'course' && courseView) renderCourse(now, { t, i, s, rem, pNow, started, done, total, pw, running, z: s ? zoneOf(segAvg(s)) : null });
       // consigne ERG envoyée au home trainer
-      if (isFree() && trainer && trainer.canErg && trainer.connected) {
+      if (isFree() && !freeErg && trainer && trainer.canErg && trainer.connected) {
         // sortie libre : pente du parcours à ta position (ou à celle du peloton en mode Groupe) + ton ajustement
         const gpS = sess && sess.mode === 'group' ? groupPos(now, running) : null;
         const eS = running ? Course.elevAt(courseId(), gpS ? gpS.d : myDist) : null;
@@ -852,7 +902,7 @@ form { display: grid; gap: 14px; }
         const nowMs = Date.now();
         if (lastSlope == null || (want !== lastSlope && (Math.abs(want - lastSlope) >= 0.5 || nowMs - lastSlopeAt >= 2000))) { trainer.setSlope(want); lastSlope = want; lastSlopeAt = nowMs; }
         curSlope = want;
-      } else if (!ergOn && trainer && trainer.canErg && trainer.connected) {
+      } else if (!isFree() && !ergOn && trainer && trainer.canErg && trainer.connected) {
         // séance en mode Libre : pente fixe choisie par l'athlète (les côtes du parcours ne changent que la vitesse)
         if (slope !== lastSlope) { trainer.setSlope(slope); lastSlope = slope; }
       } else if (sendW != null && trainer && trainer.canErg && trainer.connected) {
@@ -898,8 +948,24 @@ form { display: grid; gap: 14px; }
       $('cMe').style.setProperty('--zc', 'var(--z2)');
       $('cRem').textContent = fmt(o.t); $('cRem').classList.remove('hot');
       $('cZone').textContent = 'Sortie libre'; $('cPct').textContent = 'Roule à ton rythme';
-      $('cTgtLbl').textContent = 'Pente'; $('cTgt').textContent = `${gF >= 0.05 ? '+' : gF <= -0.05 ? '−' : ''}${nf(Math.abs(gF), 1)} %`; $('cDelta').textContent = '';
-      $('cNext').textContent = 'Pas d’intervalles · la résistance suit la pente'; $('cTime').textContent = 'Libre';
+      const gTxt = `${gF >= 0.05 ? '+' : gF <= -0.05 ? '−' : ''}${nf(Math.abs(gF), 1)} %`; $('cDelta').textContent = '';
+      if (freeErgOn() && !noControl) {
+        const fw = freeWatts();
+        $('cTgtLbl').textContent = 'Cible'; $('cTgt').textContent = `${fw} W`; $('cPct').textContent = `ERG · pente ${gTxt}`;
+        if (o.pw != null && o.running) {
+          const d = Math.round((o.pw / fw - 1) * 100);
+          $('cDelta').textContent = `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)} % par rapport à la cible`;
+          $('cDelta').style.color = Math.abs(d) <= 5 ? '#3ddc84' : d < 0 ? '#ff7a70' : '#ffcf6b';
+        }
+        $('cNext').textContent = 'Pas d’intervalles · ERG : − et + changent les watts';
+      } else {
+        $('cTgtLbl').textContent = 'Pente'; $('cTgt').textContent = gTxt;
+        $('cNext').textContent = 'Pas d’intervalles · la résistance suit la pente';
+      }
+      $('cTime').textContent = 'Libre';
+      $('cFreeMsg').textContent = freeErgOn() && !noControl
+        ? `Pas d’intervalles : la page tient ${freeWatts()} W (− et + pour changer). En côte, tu ralentis ; en descente, tu accélères.`
+        : 'Pas d’intervalles : chacun roule à son rythme. En côte, la résistance augmente ; en descente, elle diminue.';
     }
     if (cProfile) cProfile.cursor(o.t);
     const gp = group ? groupPos(now, o.running) : null; // en mode Groupe : vitesse et distance du peloton
@@ -981,7 +1047,7 @@ form { display: grid; gap: 14px; }
     const r = render() || {};
     trackTraining(r); recordSample(r); renderExport(r);
     Net.set(riderPath(), {
-      name: me.name, mode, ftp: mode === 'erg' ? effFtp() : null, erg: mode === 'erg' ? ergOn && !noControl : null,
+      name: me.name, mode, ftp: mode === 'erg' ? effFtp() : null, erg: mode === 'erg' ? ergEff() && !noControl : null,
       power: r.pw ?? null, cad: r.cad ?? null, target: r.target ?? null, hr: r.hr ?? null,
       dist: Math.round(myDist * 10) / 10, spd: Math.round(mySpeed * 10) / 10,
       status: r.st, t: Net.TS,
