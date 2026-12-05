@@ -116,7 +116,6 @@
     <div class="choice">
       <span class="label">Athlète</span>
       <h2>Rejoindre une séance</h2>
-      <p>Entre le code de la salle donné par l'hôte. La page te demande ensuite le PIN et ton prénom.</p>
       <form class="row" id="joinForm">
         <input type="text" id="code" maxlength="8" placeholder="Code" aria-label="Code de la salle" required title="Code de la salle|Les 5 lettres données par l'hôte.">
         <button class="primary" type="submit" title="Rejoindre|Entre le code de la salle donné par l'hôte.">Rejoindre</button>
@@ -165,8 +164,8 @@
 (function () {
   'use strict';
   const test = new URLSearchParams(location.search).has('test') ? '&test' : '';
-  let saved = null, last = '';
-  try { saved = JSON.parse(localStorage.getItem('room')); last = localStorage.getItem('lastCode') || ''; } catch (e) { /* stockage indisponible */ }
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('room')); } catch (e) { /* stockage indisponible */ }
   document.getElementById('newRoom').href = 'hote.html?nouvelle' + test;
   const rb = document.getElementById('reclaimBtn'), rf = document.getElementById('reclaimForm');
   rb.addEventListener('click', () => {
@@ -228,7 +227,7 @@
     try { sessionStorage.setItem('reprendre', document.getElementById('hostCode').value.trim()); } catch (x) { /* ignoré */ }
     location.href = 'hote.html' + (test ? '?test' : '');
   });
-  const code = document.getElementById('code'); code.value = last;
+  const code = document.getElementById('code');
   document.getElementById('joinForm').addEventListener('submit', (e) => {
     e.preventDefault();
     location.href = 'athlete.html?salle=' + encodeURIComponent(code.value.trim().toUpperCase()) + test;

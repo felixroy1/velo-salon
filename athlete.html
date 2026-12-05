@@ -172,7 +172,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     <p class="lead">Entre le code de la salle et le PIN que l'hôte a mis dans le chat.</p>
     <form id="joinForm" class="panel" autocomplete="off">
       <div class="row2">
-        <label class="field"><span>Code de la salle</span><input type="text" id="fCode" maxlength="8" required style="text-transform:uppercase; letter-spacing:.1em" title="Code de la salle|Les 5 lettres données par l'hôte."></label>
+        <label class="field"><span>Code de la salle</span><input type="text" id="fCode" maxlength="8" placeholder="Code" autocomplete="off" required style="text-transform:uppercase; letter-spacing:.1em" title="Code de la salle|Les 5 lettres données par l'hôte."></label>
         <label class="field"><span>PIN</span><input type="tel" id="fPin" inputmode="numeric" maxlength="8" required style="letter-spacing:.2em" title="PIN|Les 4 chiffres donnés par l'hôte."></label>
       </div>
       <label class="field"><span>Ton prénom et l'initiale de ton nom</span><input type="text" id="fName" maxlength="30" required placeholder="Ex. Julie T." title="Ton nom|Prénom et initiale du nom : c'est ce qui s'affiche dans les classements."><span class="hint">Écris-le toujours de la même façon, c'est lui qui compte tes heures au classement de l'accueil.</span></label>
@@ -514,7 +514,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
   }
 
   // ---------- 1. Rejoindre
-  $('fCode').value = (qs.get('salle') || store.get('lastCode') || '').toUpperCase();
+  $('fCode').value = (qs.get('salle') || '').toUpperCase();
   $('fName').value = me.name || '';
   const pins = store.json('pins') || {};
   if (qs.get('pin')) $('fPin').value = qs.get('pin'); // lien d'invitation avec PIN inclus
