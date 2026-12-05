@@ -38,8 +38,13 @@
       if (e && e.name === 'NotFoundError') throw new TrainerError('cancel', 'Aucun appareil choisi.');
       throw new TrainerError('connect', describe(e));
     }
+    return this.useDevice(dev, mode);
+  };
+  // Appareil déjà choisi (liste Bluetooth, ou mémorisé par le navigateur : reconnexion automatique)
+  Trainer.prototype.useDevice = function (dev, mode) {
     this.dev = dev; this.name = dev.name || 'Home trainer';
     dev.addEventListener('gattserverdisconnected', () => {
+      if (this.dev !== dev) return;
       this.connected = false; this.canErg = false; this._samples = []; this.power = null; this.cad = null; this.onDisconnect();
     });
     return this._setup(mode);
@@ -261,6 +266,9 @@
       if (e && e.name === 'NotFoundError') throw new TrainerError('cancel', 'Aucun appareil choisi.');
       throw new TrainerError('connect', describe(e));
     }
+    return this.useDevice(dev);
+  };
+  Sensor.prototype.useDevice = function (dev) {
     this.dev = dev; this.name = dev.name || (this.kind === 'hr' ? 'Ceinture cardio' : 'Capteur de cadence');
     dev.addEventListener('gattserverdisconnected', () => { this.connected = false; this.value = null; this.onDisconnect(); });
     return this.reconnect();
@@ -319,5 +327,120 @@
   SimTrainer.prototype.disconnect = async function () { clearInterval(this._timer); this.connected = false; this.canErg = false; this.power = null; this.cad = null; this._samples = []; this.onDisconnect(); };
   SimTrainer.prototype.reconnect = function (mode) { return this.connect(mode); };
 
+  // ---------- Manette OpenBikeControl (https://github.com/OpenBikeControl/openbikecontrol-protocol)
+  // Stages SB200, et via l'appli BikeControl : Zwift Click / Play / Ride, Shimano Di2, etc.
+  // Notification « état des boutons » : [0x01, id, état, id, état…], état 0x01 = appuyé.
+  const OBC = 'd273f680-d548-419d-b9d1-fa0472345229', OBC_BTN = 'd273f681-d548-419d-b9d1-fa0472345229',
+    OBC_HAPTIC = 'd273f682-d548-419d-b9d1-fa0472345229', OBC_APP = 'd273f683-d548-419d-b9d1-fa0472345229';
+  const OBC_IDS = [0x01, 0x02, 0x30, 0x31, 0x38]; // vitesse +/−, difficulté +/−, changer de mode
+  // Zwift Click (1re version) : service Zwift, poignée de main « RideOn », boutons non chiffrés.
+  // Message 0x37 + protobuf { 1: plus, 2: moins }, valeur 0 = appuyé. (Click v2 et Ride : chiffrés, non pris en charge.)
+  const ZW = '00000001-19ca-4651-86e5-fa29dcdd09d1', ZW_ASYNC = '00000002-19ca-4651-86e5-fa29dcdd09d1',
+    ZW_RX = '00000003-19ca-4651-86e5-fa29dcdd09d1', ZW_TX = '00000004-19ca-4651-86e5-fa29dcdd09d1';
+  function Controller() { this.connected = false; this.name = null; this.onButton = () => {}; this.onDisconnect = () => {}; this._down = {}; }
+  Controller.prototype.connect = async function () {
+    if (!Trainer.supported()) throw new TrainerError('unsupported', 'Bluetooth non disponible dans ce navigateur.');
+    let dev;
+    try {
+      dev = await navigator.bluetooth.requestDevice({
+        filters: [{ services: [OBC] }, { services: [ZW] }, { manufacturerData: [{ companyIdentifier: 0x094a }] }, { namePrefix: 'Zwift' }],
+        optionalServices: [OBC, ZW],
+      });
+    } catch (e) {
+      if (e && e.name === 'NotFoundError') throw new TrainerError('cancel', 'Aucune manette choisie.');
+      throw new TrainerError('connect', describe(e));
+    }
+    return this.useDevice(dev);
+  };
+  Controller.prototype.useDevice = function (dev) {
+    this.dev = dev; this.name = dev.name || 'Manette';
+    dev.addEventListener('gattserverdisconnected', () => { this.connected = false; this.onDisconnect(); });
+    return this.reconnect();
+  };
+  Controller.prototype.reconnect = async function () {
+    try {
+      const server = await withTimeout(this.dev.gatt.connect(), 15000);
+      const zw = await svc(server, ZW);
+      if (zw) { await this._zwift(zw); this.connected = true; return this; }
+      const service = await server.getPrimaryService(OBC);
+      const btn = await service.getCharacteristic(OBC_BTN);
+      btn.oncharacteristicvaluechanged = (ev) => this._parse(ev.target.value);
+      await btn.startNotifications();
+      this._haptic = await chr(service, OBC_HAPTIC);
+      const app = await chr(service, OBC_APP); // facultatif : dire à la manette quels boutons la page comprend
+      if (app) {
+        const id = new TextEncoder().encode('velo-salon'), ver = new TextEncoder().encode('1.0');
+        const msg = Uint8Array.from([0x04, 0x01, id.length, ...id, ver.length, ...ver, OBC_IDS.length, ...OBC_IDS]);
+        try { await (app.writeValueWithoutResponse ? app.writeValueWithoutResponse(msg) : app.writeValue(msg)); } catch (e) { /* facultatif */ }
+      }
+    } catch (e) { try { this.dev.gatt.disconnect(); } catch (x) { /* ignoré */ } throw new TrainerError('connect', describe(e)); }
+    this.connected = true;
+    return this;
+  };
+  Controller.prototype._zwift = async function (service) {
+    this.kind = 'zwift';
+    const onMsg = (ev) => this._zparse(ev.target.value);
+    for (const id of [ZW_ASYNC, ZW_TX]) { const c = await chr(service, id); if (c) { c.oncharacteristicvaluechanged = onMsg; try { await c.startNotifications(); } catch (e) { /* facultatif */ } } }
+    const rx = await service.getCharacteristic(ZW_RX);
+    const hello = new TextEncoder().encode('RideOn');
+    await (rx.writeValueWithoutResponse ? rx.writeValueWithoutResponse(hello) : rx.writeValue(hello));
+  };
+  Controller.prototype._zparse = function (dv) {
+    if (dv.byteLength < 2 || dv.getUint8(0) !== 0x37) return; // 0x37 = boutons du Click
+    const st = {}; let o = 1; // protobuf : clé (numéro << 3 | type), puis entier variable
+    while (o < dv.byteLength) {
+      const key = dv.getUint8(o++); let v = 0, sh = 0, b;
+      do { b = dv.getUint8(o++); v |= (b & 0x7f) << sh; sh += 7; } while (b & 0x80 && o < dv.byteLength);
+      st[key >> 3] = v;
+    }
+    const map = { 1: 0x01, 2: 0x02 }; // plus → vitesse +, moins → vitesse −
+    for (const f of [1, 2]) {
+      if (!(f in st)) continue;
+      const id = map[f], down = st[f] === 0; // 0 = appuyé
+      if (down && !this._down[id]) this.onButton(id);
+      this._down[id] = down;
+    }
+  };
+  Controller.prototype._parse = function (dv) {
+    if (dv.byteLength < 3 || dv.getUint8(0) !== 0x01) return;
+    for (let o = 1; o + 1 < dv.byteLength; o += 2) {
+      const id = dv.getUint8(o), st = dv.getUint8(o + 1);
+      const down = st === 0x01;
+      if (down && !this._down[id]) this.onButton(id); // une action par appui
+      this._down[id] = down;
+    }
+  };
+  Controller.prototype.buzz = function () { // petite vibration de confirmation, si la manette sait le faire
+    const c = this._haptic; if (!c || !this.connected || this.kind === 'zwift') return;
+    const msg = Uint8Array.from([0x03, 0x01, 0x00, 0x00]);
+    (c.writeValueWithoutResponse ? c.writeValueWithoutResponse(msg) : c.writeValue(msg)).catch(() => {});
+  };
+  Controller.prototype.disconnect = async function () { try { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) { /* ignoré */ } this.connected = false; };
+  Controller.ACTIONS = { 0x01: 'Vitesse +', 0x02: 'Vitesse −', 0x30: 'Plus dur', 0x31: 'Plus facile', 0x38: 'Changer de mode' };
+  // Manette simulée (mode test) : simulate(id) déclenche un appui
+  function SimController() { Controller.call(this); this.name = 'Manette simulée'; }
+  SimController.prototype = Object.create(Controller.prototype);
+  SimController.prototype.connect = SimController.prototype.reconnect = async function () { this.connected = true; return this; };
+  SimController.prototype.simulate = function (id) { this._parse(new DataView(Uint8Array.from([0x01, id, 0x01]).buffer)); this._parse(new DataView(Uint8Array.from([0x01, id, 0x00]).buffer)); };
+  SimController.prototype.disconnect = async function () { this.connected = false; };
+
+  // Appareils que ce site a déjà le droit d'utiliser (Chrome) : permet de reconnecter sans la liste
+  Trainer.known = async () => { try { return navigator.bluetooth && navigator.bluetooth.getDevices ? await navigator.bluetooth.getDevices() : []; } catch (e) { return []; } };
+  // Essaie de se connecter ; si l'appareil dort, attend qu'il émette à nouveau (jusqu'à `ms`) puis réessaie
+  Trainer.whenAwake = async (dev, fn, ms = 60000) => {
+    try { return await fn(); } catch (e) {
+      if (!dev.watchAdvertisements) throw e;
+      await new Promise((ok, ko) => {
+        const t = setTimeout(() => { dev.removeEventListener('advertisementreceived', on); ko(e); }, ms);
+        const on = () => { clearTimeout(t); dev.removeEventListener('advertisementreceived', on); ok(); };
+        dev.addEventListener('advertisementreceived', on);
+        dev.watchAdvertisements().catch(() => { clearTimeout(t); ko(e); });
+      });
+      try { if (dev.watchingAdvertisements && dev.unwatchAdvertisements) dev.unwatchAdvertisements(); } catch (x) { /* ignoré */ }
+      return fn();
+    }
+  };
+
   root.Trainer = Trainer; root.SimTrainer = SimTrainer; root.TrainerError = TrainerError; root.Sensor = Sensor; root.SimSensor = SimSensor;
+  root.Controller = Controller; root.SimController = SimController;
 })(window);
