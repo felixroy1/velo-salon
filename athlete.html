@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205g">
-<script src="theme.js?v=20261205g"></script>
+<link rel="stylesheet" href="style.css?v=20261205i">
+<script src="theme.js?v=20261205i"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
@@ -63,6 +63,11 @@ form { display: grid; gap: 14px; }
 .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px; display: grid; gap: 4px; min-width: 0; }
 .tile .big { font-size: clamp(56px, 12vw, 104px); }
 .tile .big small { font-size: .4em; color: var(--muted); margin-left: .08em; }
+.gearbox { text-align: right; margin-bottom: 10px; }
+.gearbox .gears { width: 150px; margin-left: auto; }
+.gearbox .gnum { font: 700 clamp(44px, 7vw, 72px)/1 var(--display); color: var(--heading); }
+.gearbox .gnum small { font-size: .4em; color: var(--muted); margin-left: .08em; }
+.course .c-gear .c-remain small { font-size: .45em; color: #b4c2d0; }
 .gears { display: flex; gap: 3px; height: 10px; margin-top: 6px; }
 .gears i { flex: 1; border-radius: 3px; background: var(--surface-2); }
 .gears i.on { background: var(--accent); }
@@ -323,7 +328,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
       <div class="tile hero" id="eHero">
         <div class="heroRow">
           <div><span class="label" id="eTargetLbl">Cible</span><div class="big" id="eTarget">–</div></div>
-          <div class="remain"><span class="label" id="eRemainLbl">Reste</span><div class="big rem" id="eRemain">0:00</div></div>
+          <div class="remain"><div class="gearbox" id="eGearTile" hidden title="Vitesse virtuelle|24 vitesses avec les rapports de Zwift. Plus la vitesse est grande, plus il faut de puissance à la même cadence. Change-la avec ta manette (Zwift Click…) ou les boutons − et +."><span class="label">Vitesse</span><div class="gnum" id="eGear">–</div><div class="gears" id="eGearBar" aria-hidden="true"></div></div><span class="label" id="eRemainLbl">Reste</span><div class="big rem" id="eRemain">0:00</div></div>
         </div>
         <div class="sub" id="eSub"></div>
         <div class="ibar" style="margin-top:10px"><div id="eBar"></div></div>
@@ -334,7 +339,6 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
         <div class="tile"><span class="label">Cadence</span><span class="big" id="eCad">–</span></div>
         <div class="tile" id="eHrTile" hidden><span class="label">Cardio</span><span class="big" id="eHr">–</span></div>
         <div class="tile"><span class="label">Temps écoulé</span><span class="big" id="eEl">0:00</span></div>
-        <div class="tile" id="eGearTile" hidden title="Vitesse virtuelle|24 vitesses avec les rapports de Zwift. Plus la vitesse est grande, plus il faut de puissance à la même cadence. Change-la avec ta manette (Zwift Click…) ou les boutons − et +."><span class="label">Vitesse virtuelle</span><span class="big" id="eGear">–</span><div class="gears" id="eGearBar" aria-hidden="true"></div></div>
       </div>
 
       <div class="panel chartp"><div class="chartwrap"><canvas id="eChart" aria-label="Profil de la séance en watts"></canvas></div></div>
@@ -351,6 +355,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
             <div class="c-me" id="cMe">
               <div class="row">
                 <div><span class="lbl">Toi</span><div class="big-w" id="cW">–<small>W</small></div></div>
+                <div class="c-gear" id="cGearBox" hidden><span class="lbl" style="display:block;text-align:right">Vitesse</span><div class="c-remain" id="cGear">–</div></div>
                 <div><span class="lbl" style="display:block;text-align:right" id="cRemLbl">Reste</span><div class="c-remain" id="cRem">0:00</div></div>
               </div>
               <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="zchip" id="cZone">–</span><span style="color:#b4c2d0" id="cPct"></span></div>
@@ -400,13 +405,13 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205g"></script>
-<script src="ui.js?v=20261205g"></script>
-<script src="net.js?v=20261205g"></script>
-<script src="tips.js?v=20261205g"></script>
-<script src="ble.js?v=20261205g"></script>
-<script src="map.js?v=20261205g"></script>
-<script src="fit.js?v=20261205g"></script>
+<script src="config.js?v=20261205i"></script>
+<script src="ui.js?v=20261205i"></script>
+<script src="net.js?v=20261205i"></script>
+<script src="tips.js?v=20261205i"></script>
+<script src="ble.js?v=20261205i"></script>
+<script src="map.js?v=20261205i"></script>
+<script src="fit.js?v=20261205i"></script>
 <script>
 (function () {
   'use strict';
@@ -429,10 +434,19 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
   const remember = (role, x) => { if (x && x.dev && x.dev.id) { knownDev[role] = x.dev.id; store.set('knownDevices', JSON.stringify(knownDev)); } };
   const searching = {};                              // rôle → nom de l'appareil recherché
   const SENSOR_LBL = { hr: 'Ceinture cardio', pm: 'Capteur de puissance', csc: 'Capteur de cadence' };
+  // Libérer un appareil d'une ligne sans toucher aux autres : le lien Bluetooth n'est coupé que si plus aucune ligne ne s'en sert
+  const devId = (x) => x && x.dev && x.dev.id;
+  const inUse = (id, except) => !!id && [trainer, sensors.hr, sensors.pm, sensors.csc, ctl].some((x) => x && x !== except && devId(x) === id);
+  function release(old, arg) {
+    if (!old) return Promise.resolve();
+    old.onDisconnect = () => {}; if ('onButton' in old) old.onButton = () => {};
+    if (inUse(devId(old), old)) { old.connected = false; return Promise.resolve(); } // même appareil encore utilisé ailleurs
+    return Promise.resolve(old.disconnect(arg)).catch(() => {});
+  }
   function adoptSensor(kind, x) {
-    const old = sensors[kind]; if (old && old !== x) old.disconnect();
+    const old = sensors[kind]; sensors[kind] = x; if (old && old !== x) release(old);
     x.onDisconnect = () => { render(); renderSensors(); };
-    sensors[kind] = x; remember(kind, x); $('sensorMsg').classList.remove('err');
+    remember(kind, x); $('sensorMsg').classList.remove('err');
   }
   async function toggleSensor(kind) { // pas connecté : Connecter ; connecté : Changer (choisir un autre appareil)
     const b = $('b-' + kind);
@@ -446,7 +460,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
       if (e.kind !== 'cancel') { $('sensorMsg').textContent = `${SENSOR_LBL[kind]} : connexion impossible. Vérifie qu’il est allumé. Une ceinture doit être portée et humidifiée. (${e.message})`; }
     } finally { b.disabled = false; render(); renderSensors(); }
   }
-  ['hr', 'pm', 'csc'].forEach((k) => $('x-' + k).addEventListener('click', async () => { if (sensors[k]) { await sensors[k].disconnect(); sensors[k] = null; } render(); renderSensors(); }));
+  ['hr', 'pm', 'csc'].forEach((k) => $('x-' + k).addEventListener('click', async () => { const old = sensors[k]; sensors[k] = null; await release(old); render(); renderSensors(); }));
   ['hr', 'pm', 'csc'].forEach((k) => $('b-' + k).addEventListener('click', () => toggleSensor(k)));
   // ---------- ERG : montée progressive vers la cible (départ, reprise, après un arrêt de pédalage)
   const soft = { on: true, level: null, lowSince: 0, last: 0 };
@@ -694,13 +708,14 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
   async function autoConnect() { // home trainer, cardio, capteurs, manette déjà choisis une fois : reconnexion sans la liste
     if (autoDone || Net.TEST) return; autoDone = true;
     const devs = await Trainer.known(); if (!devs.length) return;
+    if (knownDev.ctl && (knownDev.ctl === knownDev.tr || Controller.isTrainer(devs.find((d) => d.id === knownDev.ctl)))) { delete knownDev.ctl; store.set('knownDevices', JSON.stringify(knownDev)); } // ancienne erreur : home trainer pris pour une manette
     const find = (role) => knownDev[role] && devs.find((d) => d.id === knownDev[role]);
     const jobs = [
       ['tr', () => !trainer || !trainer.connected, async (d) => { const t = new Trainer(); await t.useDevice(d, mode); adoptTrainer(t); }],
       ['hr', () => !(sensors.hr && sensors.hr.connected), async (d) => { const x = new Sensor('hr'); await x.useDevice(d); adoptSensor('hr', x); }],
       ['pm', () => !(sensors.pm && sensors.pm.connected), async (d) => { const x = new Trainer(); await x.useDevice(d, 'read'); adoptSensor('pm', x); }],
       ['csc', () => !(sensors.csc && sensors.csc.connected), async (d) => { const x = new Sensor('csc'); await x.useDevice(d); adoptSensor('csc', x); }],
-      ['ctl', () => !(ctl && ctl.connected), async (d) => { const c = new Controller(); await c.useDevice(d); adoptCtl(c); }],
+      ['ctl', () => !(ctl && ctl.connected), async (d) => { const c = new Controller(); await c.useDevice(d, trainerIds()); adoptCtl(c); }],
     ];
     for (const [role, needed, go] of jobs) { const d = find(role); if (d && needed()) searching[role] = d.name || 'appareil'; }
     renderSensors();
@@ -740,8 +755,8 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     el.innerHTML = `<div class="notice ${kind}" style="display:grid; gap:10px"><span>${html}</span>${buttons ? `<div class="actions">${buttons}</div>` : ''}</div>`;
   }
   function adoptTrainer(t) {
-    if (trainer && trainer !== t) trainer.disconnect(lowW()); // « Changer » : l'ancien est libéré
-    trainer = t; skipped = false; manualOff = false; noControl = mode === 'erg' && !t.canErg; // pilotage impossible : on continue sans
+    const old = trainer; trainer = t;
+    if (old && old !== t) release(old, lowW()); // « Changer » : l'ancien est libéré (sauf s'il sert encore ailleurs) skipped = false; manualOff = false; noControl = mode === 'erg' && !t.canErg; // pilotage impossible : on continue sans
     t.onDisconnect = () => { render(); renderSensors(); };
     if (!(t instanceof SimTrainer)) remember('tr', t);
   }
@@ -789,7 +804,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
   $('b-tr').addEventListener('click', () => connect(Net.TEST && !Trainer.supported(), true)); // Connecter ou Changer
   $('x-tr').addEventListener('click', async () => {
     if (!trainer) return;
-    $('x-tr').disabled = true; await trainer.disconnect(lowW()); trainer = null; manualOff = false; $('x-tr').disabled = false; renderSensors(); if (!$('sRide').hidden) render();
+    $('x-tr').disabled = true; const old = trainer; trainer = null; await release(old, lowW()); manualOff = false; $('x-tr').disabled = false; renderSensors(); if (!$('sRide').hidden) render();
   });
   $('goRideBtn').addEventListener('click', () => { skipped = false; goRide(); });
   setInterval(() => { if (!$('sConnect').hidden) renderSensors(); }, 500); // valeurs en direct sur l'écran de connexion
@@ -865,25 +880,27 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
           : 'Sortie libre en ERG : la page tient ta puissance, avec une montée progressive au départ. − et + changent les watts.';
       } else {
         $('slopeBox').hidden = noControl || !canS;
-        $('slopeLbl').textContent = 'Vitesse'; $('slopeLbl').title = 'Vitesse virtuelle|24 vitesses avec les rapports de Zwift. + : plus dur à la même cadence, − : plus facile.';
-        $('sVal').textContent = `${gear} / 24`;
+        if (hasCtl()) { $('slopeLbl').textContent = 'Vitesse'; $('slopeLbl').title = GEAR_TIP; $('sVal').textContent = `${gear} / 24`; }
+        else { $('slopeLbl').textContent = 'Ajustement'; $('slopeLbl').title = 'Ajustement|Ajouté à la pente du parcours : + rend tout plus dur, − plus facile.'; $('sVal').textContent = `${slopeAdj > 0 ? '+' : slopeAdj < 0 ? '−' : '±'}${Math.abs(slopeAdj)} %`; }
         setSlopeTips();
         $('cHint').textContent = noControl
           ? 'Sortie libre : roule à ton rythme (pilotage non disponible sur ce home trainer).'
-          : 'Sortie libre : la résistance suit la pente du parcours et ta vitesse virtuelle. − et + (ou ta manette) changent de vitesse.';
+          : hasCtl() ? 'Sortie libre : la résistance suit la pente du parcours et ta vitesse virtuelle. Ta manette (ou − et +) change de vitesse.'
+          : 'Sortie libre : la résistance suit la pente du parcours. − et + enlèvent ou ajoutent de la pente. Connecte une manette pour les vitesses virtuelles.';
       }
       lastTarget = null; lastSlope = null; return;
     }
-    $('cFree').textContent = 'Libre'; $('cFree').title = 'Libre|Tu gères toi-même ta puissance avec 24 vitesses virtuelles, comme dans Zwift.';
+    $('cFree').textContent = 'Libre'; $('cFree').title = hasCtl() ? 'Libre|Tu gères toi-même ta puissance avec 24 vitesses virtuelles, comme dans Zwift.' : 'Libre|Tu gères toi-même ta puissance. Tu peux régler une pente avec − et +.';
     $('cErg').title = 'ERG|La page règle la résistance pour que tu tiennes la puissance cible, peu importe ta cadence.';
-    $('slopeLbl').title = 'Vitesse virtuelle|24 vitesses avec les rapports de Zwift. + : plus dur à la même cadence, − : plus facile.';
+    $('slopeLbl').title = hasCtl() ? GEAR_TIP : 'Pente|Une pente fixe que tu choisis : les côtes du parcours ne changent pas la résistance, seulement ta vitesse.';
     setSlopeTips();
-    $('slopeLbl').textContent = 'Vitesse';
+    $('slopeLbl').textContent = hasCtl() ? 'Vitesse' : 'Pente';
     $('cErg').setAttribute('aria-pressed', String(ergOn)); $('cFree').setAttribute('aria-pressed', String(!ergOn));
     $('cHint').textContent = ergOn
       ? 'La page règle la puissance pour toi, avec une montée progressive au départ et après un arrêt.'
-      : 'Tu atteins la cible avec tes vitesses virtuelles : − et + ou ta manette (Zwift Click…). Idéal avec un Zwift Cog.';
-    $('slopeBox').hidden = ergOn; $('sVal').textContent = `${gear} / 24`;
+      : hasCtl() ? 'Tu atteins la cible avec tes vitesses virtuelles : ta manette (ou − et +) change de vitesse.'
+      : 'Tu gères l’effort avec tes vitesses pour atteindre la cible. Connecte une manette (Zwift Click…) pour les vitesses virtuelles.';
+    $('slopeBox').hidden = ergOn; $('sVal').textContent = hasCtl() ? `${gear} / 24` : `${slope} %`;
     const canE = !trainer || trainer.ergSupported !== false, canS = !trainer || trainer.slopeSupported !== false;
     if (!noControl && !canE && ergOn) { ergOn = false; return syncControl(); } // ERG non proposé par ce home trainer
     $('cErg').hidden = !canE;
@@ -895,15 +912,23 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     } else $('cErg').parentElement.hidden = false;
     lastTarget = null; lastSlope = null;
   }
+  const GEAR_TIP = 'Vitesse virtuelle|24 vitesses avec les rapports de Zwift. + : plus dur à la même cadence, − : plus facile.';
   function setSlopeTips() {
-    $('sMinus').setAttribute('aria-label', 'Vitesse plus facile'); $('sMinus').title = 'Vitesse −|Plus facile à la même cadence.';
-    $('sPlus').setAttribute('aria-label', 'Vitesse plus dure'); $('sPlus').title = 'Vitesse +|Plus dur à la même cadence.';
+    if (hasCtl()) {
+      $('sMinus').setAttribute('aria-label', 'Vitesse plus facile'); $('sMinus').title = 'Vitesse −|Plus facile à la même cadence.';
+      $('sPlus').setAttribute('aria-label', 'Vitesse plus dure'); $('sPlus').title = 'Vitesse +|Plus dur à la même cadence.';
+    } else {
+      $('sMinus').setAttribute('aria-label', 'Baisser la pente de 1 %'); $('sMinus').title = 'Pente −1 %|Rend le pédalage plus facile.';
+      $('sPlus').setAttribute('aria-label', 'Augmenter la pente de 1 %'); $('sPlus').title = 'Pente +1 %|Rend le pédalage plus difficile.';
+    }
   }
   $('cErg').addEventListener('click', () => { if (isFree()) freeErg = true; else ergOn = true; softReset(); saveMe(); syncControl(); });
   $('cFree').addEventListener('click', () => { if (isFree()) freeErg = false; else ergOn = false; saveMe(); syncControl(); });
   const stepCtl = (dir) => {
     if (freeErgOn()) freeW = Math.max(50, Math.min(1000, freeWatts() + dir * 5));
-    else { const n = Math.max(1, Math.min(24, gear + dir)); if (n !== gear) { gear = n; gearChanged = true; } }
+    else if (vgMode()) { const n = Math.max(1, Math.min(24, gear + dir)); if (n !== gear) { gear = n; gearChanged = true; } }
+    else if (isFree()) slopeAdj = Math.max(-5, Math.min(10, slopeAdj + dir));
+    else slope = Math.max(-5, Math.min(15, slope + dir));
     saveMe(); syncControl();
   };
   // ---------- Manette OpenBikeControl : vitesse + / − = pente (libre) ou intensité (ERG)
@@ -918,23 +943,29 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     const now = id === 0x30 || id === 0x31 || (ergActive() && !isFree()) ? `intensité ${Math.round(intensity * 100)} %` : isFree() && freeErgOn() ? `${freeWatts()} W` : g ? `vitesse ${g.n}/${g.total}` : `pente ${slope} %`;
     ctlMsg = `${act} → ${now}`; ctlMsgAt = Date.now(); ctl.buzz(); renderSensors();
   }
+  const trainerIds = () => [trainer && trainer.dev && trainer.dev.id, sensors.pm && sensors.pm.dev && sensors.pm.dev.id, knownDev.tr].filter(Boolean);
+  // Couper la manette sans jamais couper le home trainer (même appareil Bluetooth)
+  const dropCtl = (c) => { if (ctl === c) ctl = null; release(c); };
   function adoptCtl(c) {
-    if (ctl && ctl !== c) ctl.disconnect();
-    c.onButton = onCtlButton; c.onDisconnect = () => renderSensors(); ctl = c; window.__ctl = Net.TEST ? c : undefined;
+    const oldCtl = ctl;
+    c.onButton = onCtlButton; c.onDisconnect = () => { renderSensors(); syncControl(); }; ctl = c; if (oldCtl && oldCtl !== c) release(oldCtl); setTimeout(syncControl, 0); window.__ctl = Net.TEST ? c : undefined;
     if (!(c instanceof SimController)) remember('ctl', c);
   }
-  $('x-ctl').addEventListener('click', async () => { if (ctl) { await ctl.disconnect(); ctl = null; } renderSensors(); });
+  $('x-ctl').addEventListener('click', () => { if (ctl) { dropCtl(ctl); ctl = null; } renderSensors(); syncControl(); });
   $('b-ctl').addEventListener('click', async () => {
     const b = $('b-ctl');
     b.disabled = true; b.textContent = 'Connexion…';
     try {
       const c = Net.TEST && !Trainer.supported() ? new SimController() : new Controller();
-      await c.connect(); adoptCtl(c);
+      await c.connect(trainerIds()); adoptCtl(c);
     } catch (e) {
-      if (e.kind !== 'cancel') $('sensorMsg').textContent = `Manette : connexion impossible. Avec une manette Zwift, lance l'appli BikeControl et active sa connexion « OpenBikeControl ». (${e.message})`;
+      if (e.kind === 'trainer') $('sensorMsg').textContent = e.message;
+      else if (e.kind !== 'cancel') $('sensorMsg').textContent = `Manette : connexion impossible. Avec une manette Zwift, lance l'appli BikeControl et active sa connexion « OpenBikeControl ». (${e.message})`;
     } finally { b.disabled = false; renderSensors(); }
   });
-  const vgMode = () => !noControl && (isFree() ? !freeErg : !ergOn);
+  const hasCtl = () => !!(ctl && ctl.connected);  // vitesses virtuelles seulement avec une manette (Zwift Click…)
+  const libreMode = () => !noControl && (isFree() ? !freeErg : !ergOn);
+  const vgMode = () => libreMode() && hasCtl();
   function vgSend(G, cad, pw, running) {
     const nowMs = Date.now(), canE = trainer.ergSupported !== false, canS = trainer.slopeSupported !== false;
     if (!canE || !running || cad == null || cad < 20) { // à l'arrêt, ou home trainer sans ERG : simulation de pente
@@ -961,9 +992,9 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
   }
   let gearKey = '';
   function renderGear() {
-    const g = gearState(); $('eGearTile').hidden = !g; if (!g) { gearKey = ''; return; }
+    const g = gearState(); $('eGearTile').hidden = !g; $('cGearBox').hidden = !g; if (!g) { gearKey = ''; return; }
     const key = `${g.n}/${g.total}`; if (key === gearKey) return; gearKey = key;
-    $('eGear').innerHTML = `${g.n}<small>/ ${g.total}</small>`;
+    $('eGear').innerHTML = `${g.n}<small>/ ${g.total}</small>`; $('cGear').innerHTML = `${g.n}<small>/${g.total}</small>`;
     $('eGearBar').innerHTML = Array.from({ length: g.total }, (_, i) => `<i class="${i + 1 < g.n ? 'on' : i + 1 === g.n ? 'cur' : ''}"></i>`).join('');
     $('eGearTile').setAttribute('aria-label', `Vitesse ${g.n} sur ${g.total}, rapport ${nf(g.ratio, 2)}`);
   }
@@ -1110,7 +1141,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
         } else {
           fb.push('<span>Roule à ton rythme</span>');
           const fg = feltGrade(gF);
-          fb.push(noControl ? '<span>Pente non réglable sur ce home trainer</span>' : `<span>Vitesse ${gear} / 24 · pente ressentie ${fg >= 0.05 ? '+' : fg <= -0.05 ? '−' : ''}${nf(Math.abs(fg), 1)} %</span>`);
+          fb.push(noControl ? '<span>Pente non réglable sur ce home trainer</span>' : `<span>${hasCtl() ? `Vitesse ${gear} / 24 · ` : slopeAdj ? `Ajustement ${slopeAdj > 0 ? '+' : '−'}${Math.abs(slopeAdj)} % · ` : ''}pente ressentie ${fg >= 0.05 ? '+' : fg <= -0.05 ? '−' : ''}${nf(Math.abs(fg), 1)} %</span>`);
           $('eNext').innerHTML = '<span class="hint">Pas d’intervalles : roule à ton rythme. En côte, ça devient plus dur ; en descente, plus facile.</span>';
         }
         if (stateTxt) fb.push(`<span class="chip">${escapeHtml(stateTxt)}</span>`);
@@ -1128,13 +1159,17 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
       trackLap((sess.base || 0) + t, running); // horloge de la sortie : continue si l'hôte change de séance
       if (view === 'course' && courseView) renderCourse(now, { t, i, s, rem, pNow, started, done, total, pw, running, z: s ? zoneOf(segAvg(s)) : null });
       // consigne ERG envoyée au home trainer
-      if (vgMode() && trainer && trainer.canErg && trainer.connected) {
+      if (libreMode() && trainer && trainer.canErg && trainer.connected) {
         // vitesses virtuelles : pente du parcours en sortie libre (celle du peloton en mode Groupe), route plate en séance
         const gpS = isFree() && sess && sess.mode === 'group' ? groupPos(now, running) : null;
         const eS = isFree() && running ? Course.elevAt(courseId(), gpS ? gpS.d : myDist) : null;
         const raw = eS ? eS.grade : 0;
-        curSlope = feltGrade(raw); // pente ressentie, comme la difficulté par défaut de Zwift
-        vgSend(curSlope, cad, pw, running);
+        if (vgMode()) { curSlope = feltGrade(raw); vgSend(curSlope, cad, pw, running); } // pente ressentie, comme la difficulté par défaut de Zwift
+        else { // sans manette : pente (ressentie + ajustement en sortie libre, fixe en séance)
+          const want = Math.round((isFree() ? Math.max(-10, Math.min(20, feltGrade(raw) + slopeAdj)) : slope) * 10) / 10, nowMs = Date.now();
+          if (lastSlope == null || lastTarget != null || (want !== lastSlope && (Math.abs(want - lastSlope) >= 0.5 || nowMs - lastSlopeAt >= 2000))) { trainer.setSlope(want); lastSlope = want; lastSlopeAt = nowMs; lastTarget = null; }
+          curSlope = want; vgTarget = null;
+        }
       } else if (sendW != null && trainer && trainer.canErg && trainer.connected) {
         const nowMs = Date.now();
         if (sendW !== lastTarget && (nowMs - lastSentAt >= 1000 || lastTarget == null || Math.abs(sendW - lastTarget) >= 10)) {
@@ -1146,7 +1181,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
   }
 
   function renderCourse(now, o) {
-    applyCourse();
+    applyCourse(); renderGear();
     const group = !!(sess && sess.mode === 'group'); const LAPM = Course.get(courseId()).lap;
     const list = courseRiders(now, o.running);
     courseView.setRiders(list, o.running, Net.uid);
@@ -1191,7 +1226,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
       } else {
         const fg = feltGrade(gF);
         $('cTgtLbl').textContent = 'Pente'; $('cTgt').textContent = gTxt; $('cPct').textContent = `Ressentie ${fg >= 0.05 ? '+' : fg <= -0.05 ? '−' : ''}${nf(Math.abs(fg), 1)} %`;
-        $('cNext').textContent = `Pas d’intervalles · vitesse ${gear} / 24`;
+        $('cNext').textContent = hasCtl() ? `Pas d’intervalles · vitesse ${gear} / 24` : 'Pas d’intervalles · la résistance suit la pente';
       }
       $('cTime').textContent = 'Libre';
       $('cFreeMsg').textContent = freeErgOn() && !noControl

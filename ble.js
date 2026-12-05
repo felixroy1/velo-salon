@@ -338,7 +338,10 @@
   const ZW = '00000001-19ca-4651-86e5-fa29dcdd09d1', ZW_ASYNC = '00000002-19ca-4651-86e5-fa29dcdd09d1',
     ZW_RX = '00000003-19ca-4651-86e5-fa29dcdd09d1', ZW_TX = '00000004-19ca-4651-86e5-fa29dcdd09d1';
   function Controller() { this.connected = false; this.name = null; this.onButton = () => {}; this.onDisconnect = () => {}; this._down = {}; }
-  Controller.prototype.connect = async function () {
+  // Les home trainers compatibles Zwift (KICKR CORE récent, Zwift Hub…) exposent le même service que la Click : on les refuse
+  const TRAINER_NAME = /kickr|hub|tacx|neo|flux|wahoo|elite|direto|suito|saris|jetblack|wattbike|trainer/i;
+  Controller.isTrainer = (dev, excludeIds) => !!dev && ((excludeIds || []).includes(dev.id) || TRAINER_NAME.test(dev.name || ''));
+  Controller.prototype.connect = async function (excludeIds) {
     if (!Trainer.supported()) throw new TrainerError('unsupported', 'Bluetooth non disponible dans ce navigateur.');
     let dev;
     try {
@@ -350,9 +353,10 @@
       if (e && e.name === 'NotFoundError') throw new TrainerError('cancel', 'Aucune manette choisie.');
       throw new TrainerError('connect', describe(e));
     }
-    return this.useDevice(dev);
+    return this.useDevice(dev, excludeIds);
   };
-  Controller.prototype.useDevice = function (dev) {
+  Controller.prototype.useDevice = function (dev, excludeIds) {
+    if (Controller.isTrainer(dev, excludeIds)) throw new TrainerError('trainer', `${dev.name || 'Cet appareil'} est un home trainer, pas une manette. Choisis ta Zwift Click.`);
     this.dev = dev; this.name = dev.name || 'Manette';
     dev.addEventListener('gattserverdisconnected', () => { this.connected = false; this.onDisconnect(); });
     return this.reconnect();
