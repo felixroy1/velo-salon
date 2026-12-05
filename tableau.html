@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205a">
-<script src="theme.js?v=20261205a"></script>
+<link rel="stylesheet" href="style.css?v=20261205b">
+<script src="theme.js?v=20261205b"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1600px; margin: 0 auto; display: grid; gap: 14px; }
@@ -72,10 +72,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205a"></script>
-<script src="ui.js?v=20261205a"></script>
-<script src="net.js?v=20261205a"></script>
-<script src="tips.js?v=20261205a"></script>
+<script src="config.js?v=20261205b"></script>
+<script src="ui.js?v=20261205b"></script>
+<script src="net.js?v=20261205b"></script>
+<script src="tips.js?v=20261205b"></script>
 <script>
 (function () {
   'use strict';
@@ -128,7 +128,7 @@
       const i = UI.segIndexAt(W, Math.min(t, W.total - 0.001)); const s = W.segments[i];
       const p = UI.pctAt(W, started ? t : s.start);
       const st = sess.state === 'done' ? 'Séance terminée' : sess.state === 'paused' ? 'En pause' : cd > 0 ? `Départ dans ${Math.ceil(cd)}` : started ? 'En cours' : 'Pas encore démarrée';
-      if (W.free) $('now').innerHTML = `<span class="label">${sess.state === 'done' ? 'Sortie terminée' : st}</span><span>Sortie libre</span><span>écoulé <b>${fmt(t)}</b></span>`;
+      if (W.free) $('now').innerHTML = `<span class="label">${sess.state === 'done' ? 'Sortie terminée' : st}</span><span>Sortie libre</span><span>écoulé <b>${fmt((sess.base || 0) + t)}</b></span>`;
       else $('now').innerHTML = `<span class="label">${st}</span><span>Intervalle <b>${p == null ? 'libre' : r100(p) + ' %'}</b></span><span>reste <b>${fmt(started ? s.start + s.dur - t : s.dur)}</b></span><span>écoulé <b>${fmt(t)}</b> / ${fmt(W.total)}</span>`;
     } else $('now').textContent = 'En attente de la séance…';
 

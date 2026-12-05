@@ -52,7 +52,7 @@
     if (!sess) return 0;
     if (sess.state === 'running') return Math.min(Math.max(0, (now - sess.startAt) / 1000), total ?? Infinity);
     if (sess.state === 'paused') return sess.pausedElapsed || 0;
-    if (sess.state === 'done') return total ?? 0;
+    if (sess.state === 'done') return Math.min(sess.pausedElapsed ?? total ?? 0, total ?? Infinity); // terminée à la fin ou plus tôt par l'hôte
     return 0;
   }
   const countdownOf = (sess, now) => (sess && sess.state === 'running' ? (sess.startAt - now) / 1000 : null);

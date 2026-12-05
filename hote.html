@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205a">
-<script src="theme.js?v=20261205a"></script>
+<link rel="stylesheet" href="style.css?v=20261205b">
+<script src="theme.js?v=20261205b"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { display: flex; flex-direction: column; gap: 14px; min-height: 100%; max-width: 1600px; margin: 0 auto; }
@@ -117,6 +117,8 @@
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
         Plein écran
       </button>
+      <button id="changeBtn" hidden title="Changer la séance|Passe à une autre séance .zwo ou en sortie libre sans arrêter. Le temps, la distance, les stats et le fichier .FIT de chacun continuent.">Changer la séance</button>
+      <button id="endBtn" hidden title="Terminer la séance|Arrête la séance pour tout le monde. Chaque athlète peut alors télécharger son fichier .FIT. Une séance avec intervalles se termine aussi toute seule à la fin.">Terminer la séance</button>
       <button id="resetBtn" disabled title="Recommencer|Arrête la séance et remet tout à zéro pour tout le monde. Débloque le parcours et le mode.">Recommencer</button>
       <button id="skipBtn" disabled title="Intervalle suivant|Fait passer tout le monde à l'intervalle suivant (raccourci : touche →).">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7V5zM18 5v14"/></svg>
@@ -255,18 +257,30 @@ Verrouillé pendant la séance.">Mode</span>
   </div>
 </dialog>
 
+<dialog id="changeDlg">
+  <div class="invite">
+    <h2>Changer la séance</h2>
+    <p class="hint">La sortie continue : le temps, la distance, les tours et le fichier .FIT de chacun ne repartent pas à zéro. La nouvelle séance commence tout de suite, ou à la reprise si tu es en pause.</p>
+    <div class="btns">
+      <label class="btn primary" title="Autre séance|Choisis un fichier .zwo : ses intervalles commencent tout de suite pour tout le monde.">Importer une autre séance (.zwo)<input type="file" id="file3" accept=".zwo,.erg,.mrc,.fit"></label>
+      <button id="chgFree" title="Sortie libre|Plus d'intervalles : chacun continue à son rythme, avec la pente ou en ERG.">Continuer en sortie libre</button>
+      <button id="chgClose" title="Annuler|Garder la séance actuelle.">Annuler</button>
+    </div>
+  </div>
+</dialog>
+
 <div class="count" id="count" hidden><div id="countNum">3</div></div>
 <div class="drop" id="drop" hidden>Dépose le fichier de séance ici</div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205a"></script>
-<script src="workout.js?v=20261205a"></script>
-<script src="ui.js?v=20261205a"></script>
-<script src="net.js?v=20261205a"></script>
-<script src="tips.js?v=20261205a"></script>
-<script src="map.js?v=20261205a"></script>
+<script src="config.js?v=20261205b"></script>
+<script src="workout.js?v=20261205b"></script>
+<script src="ui.js?v=20261205b"></script>
+<script src="net.js?v=20261205b"></script>
+<script src="tips.js?v=20261205b"></script>
+<script src="map.js?v=20261205b"></script>
 <script>
 (function () {
   'use strict';
@@ -336,7 +350,7 @@ Verrouillé pendant la séance.">Mode</span>
   function syncRaceMode() { $('mRace').setAttribute('aria-pressed', String(raceMode === 'race')); $('mGroup').setAttribute('aria-pressed', String(raceMode === 'group')); $('cModeTag').textContent = raceMode === 'group' ? 'Mode Groupe' : 'Mode Course'; }
   function setRaceMode(m) {
     if (!(sess.state === 'idle' || sess.state === 'done')) return; // pas de changement de mode en pleine séance
-    if (m === 'group' && raceMode !== 'group') { grp.d = meanRiderDist(); grp.session = sess.startAt; } // le peloton part de la position moyenne
+    if (m === 'group' && raceMode !== 'group') { grp.d = meanRiderDist(); grp.session = sess.ride || sess.startAt; } // le peloton part de la position moyenne
     raceMode = m; store.set('raceMode', m); syncRaceMode(); if (online && room) Net.update(sessPath(), { mode: m }).catch(() => {});
   }
   // ---------- Mode Groupe : watts moyens de tous → vitesse du peloton (avec la pente à sa position), envoyée à tous
@@ -346,7 +360,8 @@ Verrouillé pendant la séance.">Mode</span>
   function stepGroup(moving) {
     const nowP = performance.now(); const dt = grp.lastAt ? Math.min((nowP - grp.lastAt) / 1000, 1) : 0; grp.lastAt = nowP;
     if (raceMode !== 'group') return;
-    if (moving && sess.startAt !== grp.session) { grp.session = sess.startAt; grp.d = 0; grp.v = 0; } // nouveau départ
+    const rideKey = sess.ride || sess.startAt;
+    if (moving && rideKey !== grp.session) { grp.session = rideKey; grp.d = 0; grp.v = 0; } // nouvelle sortie (pas à la reprise ni au changement de séance)
     const ws = liveRiders().filter((r) => r.power != null).map((r) => r.power);
     grp.watts = ws.length ? ws.reduce((a, b) => a + b, 0) / ws.length : null;
     const e = Course.elevAt(mapId, grp.d);
@@ -392,7 +407,7 @@ Verrouillé pendant la séance.">Mode</span>
     $('cRemLbl').textContent = W && W.free ? 'Écoulé' : 'Reste';
     $('courseSec').classList.toggle('free-ride', !!(W && W.free)); $('cZoneSub').textContent = W && W.free ? 'Chacun roule à son rythme' : '% de la FTP de chacun';
     if (W && W.free && !o.done) { // sortie libre : pas de cible, temps écoulé
-      $('cNowLbl').textContent = 'Sortie libre'; $('cPctBig').innerHTML = 'Libre'; $('cRem').textContent = fmt(o.t); $('cRem').classList.remove('hot');
+      $('cNowLbl').textContent = 'Sortie libre'; $('cPctBig').innerHTML = 'Libre'; $('cRem').textContent = fmt((sess.base || 0) + o.t); $('cRem').classList.remove('hot');
       $('cZone').textContent = 'Sortie libre'; $('cNext').textContent = 'Pas d’intervalles · pente ou ERG au choix'; $('cTime').textContent = 'Libre';
     }
     const rel = (r) => (rankUnit === 'pct' && r.ftp ? (r.watts || 0) / r.ftp : (r.watts || 0)); // en mode Groupe : tri selon l'unité choisie
@@ -423,30 +438,47 @@ Verrouillé pendant la séance.">Mode</span>
   function publish(full) {
     if (!online || !room) return;
     const p = full ? Net.set(sessPath(), Object.assign({}, sess, { workout: W, mode: raceMode, map: mapId }))
-                   : Net.update(sessPath(), { state: sess.state, startAt: sess.startAt, pausedElapsed: sess.pausedElapsed, mode: raceMode, map: mapId });
+                   : Net.update(sessPath(), { state: sess.state, startAt: sess.startAt, pausedElapsed: sess.pausedElapsed, ride: sess.ride || null, base: sess.base || 0, mode: raceMode, map: mapId });
     p.catch((e) => showNotice(`La salle n'a pas pu être mise à jour (${escapeHtml(e.message)}).`, true));
   }
 
   // ---------- Séance
+  // Séance en cours (après le 3-2-1, ou en pause) : changer de séance continue la même sortie
+  const active = () => !!W && ((sess.state === 'running' && UI.countdownOf(sess, Net.now()) <= 0) || sess.state === 'paused');
+  function nextSess() {
+    if (!active()) return { state: 'idle', startAt: 0, pausedElapsed: 0 };
+    const base = (sess.base || 0) + elapsed(); // temps déjà roulé dans cette sortie
+    return sess.state === 'paused' ? { state: 'paused', startAt: Net.now(), pausedElapsed: 0, ride: sess.ride, base }
+      : { state: 'running', startAt: Net.now(), pausedElapsed: 0, ride: sess.ride, base };
+  }
+  function switched(name) {
+    UI.beep(990, 0.25);
+    showNotice(`<strong>Séance changée : ${escapeHtml(name)}.</strong> La sortie continue, rien n'est perdu.`);
+    setTimeout(() => { if (/Séance changée/.test($('notices').textContent)) $('notices').innerHTML = ''; }, 8000);
+  }
   function load(w, sample) {
+    const ns = nextSess(); const cont = ns.state !== 'idle';
     raw = w; isSample = !!sample;
     $('emptyState').hidden = true; $('mainSec').hidden = view === 'course'; $('profileSec').hidden = view === 'course';
     if (raw.unit === 'W' && raw.refFtp) { refFtp = raw.refFtp; store.set('refFtp', refFtp); }
     W = UI.toPctWorkout(raw, refFtp);
     if (cProfile) requestAnimationFrame(() => cProfile.set(W));
-    sess = { state: 'idle', startAt: 0, pausedElapsed: 0 };
+    sess = ns;
     renderStatic(true); publish(true); updateButtons(); render();
+    if (cont) switched(W.name);
   }
   // Sortie libre : pas d'intervalles, chacun roule à son rythme, la résistance suit la pente (côté athlète)
   const FREE_DUR = 4 * 3600;
   function startFree() {
-    if (!canChange()) return;
+    if (!canChange() || (W && W.free && active())) return;
+    const ns = nextSess(); const cont = ns.state !== 'idle';
     raw = null; isSample = false;
     W = { name: 'Sortie libre', free: true, total: FREE_DUR, segments: [{ start: 0, dur: FREE_DUR, p0: null, p1: null, cad: null, label: 'Sortie libre' }] };
     $('emptyState').hidden = true; $('mainSec').hidden = view === 'course'; $('profileSec').hidden = true;
     if (cProfile) requestAnimationFrame(() => cProfile.set(W));
-    sess = { state: 'idle', startAt: 0, pausedElapsed: 0 };
+    sess = ns;
     renderStatic(true); publish(true); updateButtons(); render();
+    if (cont) switched('Sortie libre');
     if (!perso) setView('course'); // la carte est la vue naturelle d'une sortie libre (Séance reste disponible)
   }
   $('freeBtn').addEventListener('click', startFree);
@@ -456,7 +488,7 @@ Verrouillé pendant la séance.">Mode</span>
     try { load(Workout.parseWorkout(file.name, new Uint8Array(await file.arrayBuffer())), false); }
     catch (e) { showNotice(`<strong>Impossible de lire « ${escapeHtml(file.name)} ».</strong> ${escapeHtml(e.message)}`, true); }
   }
-  const canChange = () => sess.state === 'idle' || sess.state === 'done' || sess.state === 'paused';
+  const canChange = () => sess.state === 'idle' || sess.state === 'done' || active(); // pas pendant le 3-2-1
   function showNotice(html, isError) { $('notices').innerHTML = `<div class="notice${isError ? ' error' : ''}">${html}</div>`; }
 
   function renderChips() {
@@ -489,13 +521,13 @@ Verrouillé pendant la séance.">Mode</span>
     if (!W) return;
     UI.unlockAudio();
     if (sess.state === 'idle' || sess.state === 'done') {
-      sess = { state: 'running', startAt: Net.now() + 3600, pausedElapsed: 0 }; // 3-2-1 puis GO, en même temps chez tout le monde
+      sess = { state: 'running', startAt: Net.now() + 3600, pausedElapsed: 0, ride: Net.now(), base: 0 }; // nouvelle sortie : 3-2-1 puis GO, en même temps chez tout le monde
       window.__wantAwake = true; UI.keepAwake();
     } else if (sess.state === 'running') {
       if (UI.countdownOf(sess, Net.now()) > 0) return;
-      sess = { state: 'paused', startAt: sess.startAt, pausedElapsed: elapsed() };
+      sess = { ...sess, state: 'paused', pausedElapsed: elapsed() };
     } else if (sess.state === 'paused') {
-      sess = { state: 'running', startAt: Net.now() - sess.pausedElapsed * 1000, pausedElapsed: 0 };
+      sess = { ...sess, state: 'running', startAt: Net.now() - sess.pausedElapsed * 1000, pausedElapsed: 0 };
     }
     publish(false); updateButtons(); render();
   }
@@ -507,6 +539,13 @@ Verrouillé pendant la séance.">Mode</span>
     }
     disarm(); sess = { state: 'idle', startAt: 0, pausedElapsed: 0 }; publish(false); updateButtons(); render();
   }
+  let endArmed = null;
+  function onEnd() {
+    if (!active()) return;
+    if (!endArmed) { $('endBtn').textContent = 'Confirmer ?'; $('endBtn').classList.add('warn'); endArmed = setTimeout(disarmEnd, 3000); return; }
+    disarmEnd(); sess = { ...sess, state: 'done', pausedElapsed: elapsed() }; UI.beep(880, 0.6); publish(false); updateButtons(); render();
+  }
+  function disarmEnd() { clearTimeout(endArmed); endArmed = null; $('endBtn').textContent = 'Terminer la séance'; $('endBtn').classList.remove('warn'); }
   function disarm() { clearTimeout(resetArmed); resetArmed = null; $('resetBtn').textContent = 'Recommencer'; $('resetBtn').classList.remove('warn'); }
   // Passer à l'intervalle suivant : on décale l'heure de départ partagée, tous les athlètes suivent
   function canSkip() {
@@ -518,8 +557,8 @@ Verrouillé pendant la séance.">Mode</span>
   function skipInterval() {
     if (!canSkip()) return;
     const i = UI.segIndexAt(W, Math.min(elapsed(), W.total - 0.001)); const next = W.segments[i + 1].start + 0.05;
-    if (sess.state === 'paused') sess = { state: 'paused', startAt: sess.startAt, pausedElapsed: next };
-    else sess = { state: 'running', startAt: Net.now() - next * 1000, pausedElapsed: 0 };
+    if (sess.state === 'paused') sess = { ...sess, pausedElapsed: next };
+    else sess = { ...sess, startAt: Net.now() - next * 1000, pausedElapsed: 0 };
     UI.beep(990, 0.25); publish(false); render();
   }
   function updateButtons() {
@@ -531,13 +570,17 @@ Verrouillé pendant la séance.">Mode</span>
     $('mapSel').disabled = !(sess.state === 'idle' || sess.state === 'done'); // pas de changement de parcours en pleine séance
     $('mRace').disabled = $('mGroup').disabled = $('mapSel').disabled; // ni de mode
     if (lockTips !== $('mapSel').disabled) { // la bulle explique pourquoi c'est grisé
-      lockTips = $('mapSel').disabled; const L = lockTips ? '\nVerrouillé pendant la séance : clique « Recommencer » pour changer.' : '';
+      lockTips = $('mapSel').disabled; const L = lockTips ? '\nVerrouillé pendant la séance : clique « Terminer la séance » ou « Recommencer » pour changer.' : '';
       $('mapSel').title = 'Parcours|Le parcours affiché sur la carte de tout le monde.' + (L || ' Verrouillé pendant la séance.');
       $('mRace').title = 'Mode Course|Chacun avance selon ses propres watts et la pente : le plus fort passe devant. Les meilleurs temps au tour sont enregistrés.' + L;
       $('mGroup').title = 'Mode Groupe|Tout le monde roule ensemble en peloton. La vitesse vient des watts moyens du groupe et de la pente.' + L;
     }
     $('setHint').textContent = $('mapSel').disabled ? 'Parcours et mode verrouillés pendant la séance · la vue se change quand tu veux.' : 'Course : chacun avance selon ses watts · Groupe : tout le monde ensemble, vitesse selon les watts moyens.';
     const lock = !canChange(); $('importBtn').style.opacity = lock ? 0.45 : 1; $('file').disabled = lock; $('freeBtn').disabled = lock;
+    const inRide = !!W && (sess.state === 'running' || sess.state === 'paused'); // pendant la séance : Changer et Terminer remplacent Importer et Sortie libre
+    $('importBtn').hidden = $('freeBtn').hidden = inRide; $('changeBtn').hidden = $('endBtn').hidden = !inRide;
+    $('changeBtn').disabled = $('endBtn').disabled = !active();
+    if (!inRide && $('changeDlg').open) $('changeDlg').close();
     $('stateTag').hidden = sess.state !== 'paused';
   }
 
@@ -546,7 +589,7 @@ Verrouillé pendant la séance.">Mode</span>
     if (!W) return;
     const now = Net.now();
     countdown(sess, now);
-    if (sess.state === 'running' && (now - sess.startAt) / 1000 >= W.total) { sess = { state: 'done', startAt: sess.startAt, pausedElapsed: W.total }; UI.beep(880, 0.6); publish(false); }
+    if (sess.state === 'running' && (now - sess.startAt) / 1000 >= W.total) { sess = { ...sess, state: 'done', pausedElapsed: W.total }; UI.beep(880, 0.6); publish(false); }
     updateButtons();
     const t = elapsed(); const done = sess.state === 'done';
     const started = (sess.state === 'running' && UI.countdownOf(sess, now) <= 0) || sess.state === 'paused';
@@ -557,13 +600,13 @@ Verrouillé pendant la séance.">Mode</span>
     $('nowPanel').style.setProperty('--zc', zVar(z));
     if (W.free && !done) {
       $('nowLabel').textContent = started ? 'Sortie libre en cours' : 'Sortie libre'; $('nowIdx').textContent = '';
-      $('pct').textContent = 'Libre'; $('remainLabel').textContent = 'Temps écoulé'; $('remain').textContent = fmt(t); $('remain').classList.remove('hot');
+      $('pct').textContent = 'Libre'; $('remainLabel').textContent = 'Temps écoulé'; $('remain').textContent = fmt((sess.base || 0) + t); $('remain').classList.remove('hot');
       $('sub').innerHTML = '<span class="zone">Sortie libre</span><span>Chacun roule à son rythme</span><span>Pente du parcours ou ERG, au choix de chacun</span>';
       $('ibar').style.width = '0%'; $('nowPanel').style.setProperty('--zc', 'var(--z2)');
     } else if (done) {
       $('nowLabel').textContent = 'Séance terminée'; $('nowIdx').textContent = '';
-      $('pct').textContent = 'Bravo !'; $('remain').textContent = fmt(W.total); $('remainLabel').textContent = 'Durée totale';
-      $('remain').classList.remove('hot'); $('sub').innerHTML = '<span>Bonne récupération à tous.</span>';
+      $('pct').textContent = 'Bravo !'; $('remain').textContent = fmt((sess.base || 0) + t); $('remainLabel').textContent = 'Durée totale';
+      $('remain').classList.remove('hot'); $('sub').innerHTML = '<span>Bonne récupération à tous.</span><span>Chacun peut télécharger son fichier .FIT sur sa page.</span>'; if (/Séance changée/.test($('notices').textContent)) $('notices').innerHTML = '';
       $('ibar').style.width = '100%'; $('nowPanel').style.setProperty('--zc', 'var(--z3)');
     } else {
       $('nowLabel').textContent = started ? 'Intervalle en cours' : 'Premier intervalle';
@@ -578,7 +621,7 @@ Verrouillé pendant la séance.">Mode</span>
       $('sub').innerHTML = bits.join(''); $('ibar').style.width = `${(into / s.dur) * 100}%`;
     }
     const nx = done ? [] : W.segments.slice(i + 1, i + 5);
-    $('nextList').innerHTML = W.free && !done ? `<li style="--zc:var(--z2)"><span class="sw"></span><div><div class="n">Pas d'intervalles</div><div class="d">Roulez à votre rythme. « Pause » ou « Recommencer » pour arrêter.</div></div><span class="t"></span></li>` : nx.length ? nx.map((n, k) => {
+    $('nextList').innerHTML = W.free && !done ? `<li style="--zc:var(--z2)"><span class="sw"></span><div><div class="n">Pas d'intervalles</div><div class="d">Roulez à votre rythme. « Terminer la séance » pour finir.</div></div><span class="t"></span></li>` : nx.length ? nx.map((n, k) => {
       const when = k === 0 ? rem : n.start - (started ? t : 0);
       return `<li style="--zc:${zVar(zoneOf(segAvg(n)))}"><span class="sw"></span><div><div class="n">${pctText(n)}</div><div class="d">${escapeHtml(segLabel(n))}${n.cad ? ` · ${n.cad} rpm` : ''} · dans ${fmt(when)}</div></div><span class="t">${fmt(n.dur)}</span></li>`;
     }).join('') : `<li style="--zc:var(--z3)"><span class="sw"></span><div><div class="n">Fin</div><div class="d">${done ? 'Séance terminée' : 'Dernier intervalle'}</div></div><span class="t"></span></li>`;
@@ -693,6 +736,11 @@ Verrouillé pendant la séance.">Mode</span>
   // ---------- Événements
   $('startBtn').addEventListener('click', onPrimary);
   $('resetBtn').addEventListener('click', onReset);
+  $('endBtn').addEventListener('click', onEnd);
+  $('changeBtn').addEventListener('click', () => { if (!active()) return; $('chgFree').hidden = !!(W && W.free); $('changeDlg').showModal(); });
+  $('chgClose').addEventListener('click', () => $('changeDlg').close());
+  $('chgFree').addEventListener('click', () => { $('changeDlg').close(); startFree(); });
+  $('file3').addEventListener('change', (e) => { const f = e.target.files[0]; $('changeDlg').close(); if (f) loadFile(f); e.target.value = ''; });
   $('file').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) loadFile(f); e.target.value = ''; });
   function syncSound() { $('soundBtn').setAttribute('aria-pressed', String(UI.sound.on)); $('soundTxt').textContent = UI.sound.on ? 'Son activé' : 'Son coupé'; $('waves').style.display = UI.sound.on ? '' : 'none'; }
   $('soundBtn').addEventListener('click', () => { UI.sound.on = !UI.sound.on; syncSound(); });
@@ -701,8 +749,8 @@ Verrouillé pendant la séance.">Mode</span>
     if (p && p.catch) p.catch(() => {});
   });
   $('skipBtn').addEventListener('click', skipInterval);
-  document.addEventListener('keydown', (e) => { if (e.code === 'ArrowRight' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !$('inviteDlg').open) { e.preventDefault(); skipInterval(); } });
-  document.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName) && !$('inviteDlg').open) { e.preventDefault(); onPrimary(); } });
+  document.addEventListener('keydown', (e) => { if (e.code === 'ArrowRight' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !$('inviteDlg').open && !$('changeDlg').open) { e.preventDefault(); skipInterval(); } });
+  document.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName) && !$('inviteDlg').open && !$('changeDlg').open) { e.preventDefault(); onPrimary(); } });
   let dragDepth = 0;
   addEventListener('dragenter', (e) => { if ([...e.dataTransfer.types].includes('Files') && canChange()) { dragDepth++; $('drop').hidden = false; } });
   addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('drop').hidden = true; } });

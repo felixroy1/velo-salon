@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205a">
-<script src="theme.js?v=20261205a"></script>
+<link rel="stylesheet" href="style.css?v=20261205b">
+<script src="theme.js?v=20261205b"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
@@ -333,13 +333,13 @@ form { display: grid; gap: 14px; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205a"></script>
-<script src="ui.js?v=20261205a"></script>
-<script src="net.js?v=20261205a"></script>
-<script src="tips.js?v=20261205a"></script>
-<script src="ble.js?v=20261205a"></script>
-<script src="map.js?v=20261205a"></script>
-<script src="fit.js?v=20261205a"></script>
+<script src="config.js?v=20261205b"></script>
+<script src="ui.js?v=20261205b"></script>
+<script src="net.js?v=20261205b"></script>
+<script src="tips.js?v=20261205b"></script>
+<script src="ble.js?v=20261205b"></script>
+<script src="map.js?v=20261205b"></script>
+<script src="fit.js?v=20261205b"></script>
 <script>
 (function () {
   'use strict';
@@ -828,7 +828,7 @@ form { display: grid; gap: 14px; }
       const z = s ? zoneOf(segAvg(s)) : null;
       $('eHero').style.setProperty('--zc', done ? 'var(--z3)' : zVar(z));
       if (!W) { $('eTarget').textContent = '–'; $('eSub').textContent = stateTxt; $('eRemain').textContent = '0:00'; }
-      else if (done) { $('eTargetLbl').textContent = 'Séance terminée'; $('eTarget').textContent = 'Bravo !'; $('eRemainLbl').textContent = 'Durée'; $('eRemain').textContent = fmt(total); $('eSub').textContent = 'Résistance réduite pour la récupération.'; $('eBar').style.width = '100%'; }
+      else if (done) { $('eTargetLbl').textContent = 'Séance terminée'; $('eTarget').textContent = 'Bravo !'; $('eRemainLbl').textContent = 'Durée'; $('eRemain').textContent = fmt((sess.base || 0) + t); $('eSub').textContent = 'Résistance réduite pour la récupération.'; $('eBar').style.width = '100%'; }
       else {
         const tw = pNow == null ? null : Math.round(pNow * me.ftp * intensity);
         $('eTargetLbl').textContent = started ? (ergOn && !noControl ? 'Cible' : 'Vise') : 'Premier intervalle';
@@ -862,7 +862,7 @@ form { display: grid; gap: 14px; }
         const eF = Course.elevAt(courseId(), gpF ? gpF.d : myDist), gF = eF ? eF.grade : 0;
         $('eHero').style.setProperty('--zc', 'var(--z2)');
         $('eTargetLbl').textContent = 'Pente du parcours'; $('eTarget').innerHTML = `${gF >= 0.05 ? '+' : gF <= -0.05 ? '−' : ''}${nf(Math.abs(gF), 1)}<small style="font-size:.4em;margin-left:.06em">%</small>`;
-        $('eRemainLbl').textContent = 'Temps écoulé'; $('eRemain').textContent = fmt(t); $('eRemain').parentElement.classList.remove('hot');
+        $('eRemainLbl').textContent = 'Temps écoulé'; $('eRemain').textContent = fmt((sess.base || 0) + t); $('eRemain').parentElement.classList.remove('hot');
         const fb = ['<span class="zone" style="--zc:var(--z2)">Sortie libre</span>'];
         $('eDelta').textContent = '';
         if (freeErgOn() && !noControl) {
@@ -885,13 +885,14 @@ form { display: grid; gap: 14px; }
       }
       // --- distance virtuelle (remise à zéro à chaque nouveau départ)
       const nowP = performance.now(); const dtD = lastDistAt ? Math.min((nowP - lastDistAt) / 1000, 1) : 0; lastDistAt = nowP;
-      if (sess && sess.startAt && sess.startAt !== distSession && running) { distSession = sess.startAt; myDist = 0; avgSum = 0; avgTime = 0; lapIdx = 0; lapStartT = 0; lapValid = !(sess.mode === 'group'); }
+      const rideKey = sess && (sess.ride || sess.startAt); // une sortie = du GO à « Terminer » : pause et changement de séance ne remettent rien à zéro
+      if (rideKey && rideKey !== distSession && running) { distSession = rideKey; myDist = 0; avgSum = 0; avgTime = 0; lapIdx = 0; lapStartT = 0; lapValid = !(sess.mode === 'group'); }
       if (running && pw != null) { avgSum += pw * dtD; avgTime += dtD; }
       const ev = typeof Course !== 'undefined' ? Course.elevAt(courseId(), myDist) : null; // pente du parcours
       const vNow = running && (pw != null || (ev && ev.grade < 0)) ? Course.speedFromPower(pw || 0, 83, ev ? ev.grade : 0) : 0;
       mySpeed += (vNow - mySpeed) * Math.min(1, dtD * 2); if (!running) mySpeed = 0;
       if (running) myDist += (mySpeed / 3.6) * dtD;
-      trackLap(t, running);
+      trackLap((sess.base || 0) + t, running); // horloge de la sortie : continue si l'hôte change de séance
       if (view === 'course' && courseView) renderCourse(now, { t, i, s, rem, pNow, started, done, total, pw, running, z: s ? zoneOf(segAvg(s)) : null });
       // consigne ERG envoyée au home trainer
       if (isFree() && !freeErg && trainer && trainer.canErg && trainer.connected) {
@@ -946,7 +947,7 @@ form { display: grid; gap: 14px; }
     if (isFree() && !o.done) { // sortie libre
       const eF = Course.elevAt(courseId(), posD), gF = eF ? eF.grade : 0;
       $('cMe').style.setProperty('--zc', 'var(--z2)');
-      $('cRem').textContent = fmt(o.t); $('cRem').classList.remove('hot');
+      $('cRem').textContent = fmt((sess.base || 0) + o.t); $('cRem').classList.remove('hot');
       $('cZone').textContent = 'Sortie libre'; $('cPct').textContent = 'Roule à ton rythme';
       const gTxt = `${gF >= 0.05 ? '+' : gF <= -0.05 ? '−' : ''}${nf(Math.abs(gF), 1)} %`; $('cDelta').textContent = '';
       if (freeErgOn() && !noControl) {
@@ -999,7 +1000,7 @@ form { display: grid; gap: 14px; }
     lastFlush = Date.now();
     const add = Math.floor(trainAcc); if (add < 1 || !me.name) return;
     trainAcc -= add;
-    const newSession = sess && sess.startAt && sess.startAt !== countedStart; if (newSession) countedStart = sess.startAt;
+    const rk = sess && (sess.ride || sess.startAt); const newSession = rk && rk !== countedStart; if (newSession) countedStart = rk;
     const key = Net.nameKey(me.name);
     for (const period of ['total', Net.monthKey()]) {
       Net.transaction(`leaderboard/${period}/${key}`, (cur) => ({
