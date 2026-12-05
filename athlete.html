@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205f">
-<script src="theme.js?v=20261205f"></script>
+<link rel="stylesheet" href="style.css?v=20261205g">
+<script src="theme.js?v=20261205g"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
@@ -44,6 +44,17 @@ form { display: grid; gap: 14px; }
 .dot.warn { background: var(--warn); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .export { display: grid; gap: 12px; }
+.end-confirm { display: grid; gap: 10px; border-left: 3px solid var(--warn, #e0a100); }
+.end-confirm p { margin: 0; }
+.sum-head h1 { margin: 0 0 4px; font-size: clamp(26px, 5vw, 38px); }
+.sum-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.sum-grid .tile .big { font-size: clamp(34px, 7vw, 52px); }
+.sum-zones { display: grid; gap: 8px; }
+.sum-zones .zr { display: grid; grid-template-columns: 130px 1fr 64px; gap: 10px; align-items: center; font-size: 14px; }
+.sum-zones .zb { height: 12px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.sum-zones .zb i { display: block; height: 100%; background: var(--zc); }
+.sum-zones .zr span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+#sumChart { width: 100%; height: 180px; display: block; }
 .export .x-sum { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
 .export .x-sum b { font-size: 17px; }
 
@@ -236,6 +247,21 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     </div>
   </section>
 
+  <!-- 5. Résumé de la sortie -->
+  <section class="screen" id="sSummary" hidden>
+    <div class="panel sum-head"><span class="label">Résumé de ta sortie</span><h1 id="sumTitle">Ta sortie</h1><span class="hint" id="sumWhen"></span></div>
+    <div class="sum-grid" id="sumMain"></div>
+    <div class="panel"><span class="label">Puissance</span><svg id="sumChart" viewBox="0 0 600 180" preserveAspectRatio="none" role="img" aria-label="Graphique de ta puissance pendant la sortie"></svg><span class="hint" id="sumChartHint"></span></div>
+    <div class="panel"><span class="label">Temps par zone</span><div class="sum-zones" id="sumZones"></div></div>
+    <div class="sum-grid" id="sumMore"></div>
+    <div class="actions">
+      <button class="primary" id="sumFit">Télécharger le fichier .FIT</button>
+      <button id="sumBack" title="Retour|Reprendre ta sortie là où tu l'as laissée.">Retour à la séance</button>
+      <button id="sumLeave">Quitter la salle</button>
+    </div>
+    <p class="hint">Le .FIT s'importe dans Strava, Garmin Connect, TrainingPeaks ou intervals.icu.</p>
+  </section>
+
   <!-- 4. Séance -->
   <section class="screen" id="sRide" hidden>
     <div class="panel status" id="statusBar"><span class="dot" id="dot"></span><span id="statusTxt"></span><span style="flex:1"></span><button id="tDisc" hidden title="Déconnecter|Libère ton home trainer pour une autre appli.">Déconnecter le home trainer</button><button class="primary" id="tRecon" hidden title="Reconnecter|Reprend le contrôle de ton home trainer.">Reconnecter le home trainer</button></div>
@@ -245,6 +271,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
       <div class="x-sum"><span class="label">Ta sortie</span><b id="xSum"></b></div>
       <div class="actions">
         <button class="primary" id="xFit">Télécharger le fichier .FIT</button>
+        <button id="xSumBtn">Voir le résumé</button>
       </div>
       <p class="hint" style="margin:0">S'importe dans Strava, Garmin Connect, TrainingPeaks ou intervals.icu.</p>
     </div>
@@ -358,7 +385,12 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     <div class="actions">
       <button id="soundBtn" title="Son|Bips de fin d'intervalle et décompte 3-2-1."></button>
       <button id="changeMode" title="Retour|Revenir à l'écran de la FTP.">Changer ma FTP</button>
+      <button id="endBtn" title="Terminer|Arrête ta sortie et affiche ton résumé. Les autres continuent.">Terminer ma séance</button>
       <button id="leave" title="Quitter la salle|Déconnecte ton home trainer et quitte la séance.">Quitter la salle</button>
+    </div>
+    <div class="panel end-confirm" id="endConfirm" hidden role="alertdialog" aria-labelledby="endQ">
+      <p id="endQ"><b>Tu es sûr ?</b> Ta sortie s'arrête ici et ton résumé s'affiche. Les autres continuent sans toi.</p>
+      <div class="actions"><button class="primary" id="endYes">Oui, terminer</button><button id="endNo">Non, continuer</button></div>
     </div>
   </section>
 </div>
@@ -368,13 +400,13 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205f"></script>
-<script src="ui.js?v=20261205f"></script>
-<script src="net.js?v=20261205f"></script>
-<script src="tips.js?v=20261205f"></script>
-<script src="ble.js?v=20261205f"></script>
-<script src="map.js?v=20261205f"></script>
-<script src="fit.js?v=20261205f"></script>
+<script src="config.js?v=20261205g"></script>
+<script src="ui.js?v=20261205g"></script>
+<script src="net.js?v=20261205g"></script>
+<script src="tips.js?v=20261205g"></script>
+<script src="ble.js?v=20261205g"></script>
+<script src="map.js?v=20261205g"></script>
+<script src="fit.js?v=20261205g"></script>
 <script>
 (function () {
   'use strict';
@@ -571,7 +603,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
   const riderPath = () => `${Net.room(room.key)}/riders/${Net.uid}`;
 
   function show(id) {
-    ['sJoin', 'sMode', 'sConnect', 'sRide'].forEach((s) => { $(s).hidden = s !== id; });
+    ['sJoin', 'sMode', 'sConnect', 'sRide', 'sSummary'].forEach((s) => { $(s).hidden = s !== id; });
     const slot = id === 'sRide' ? $('devSlotRide') : id === 'sConnect' ? $('devSlotConnect') : null; // un seul panneau des connexions
     if (slot && $('devices').parentElement !== slot) slot.appendChild($('devices'));
     if (id === 'sConnect') renderSensors();
@@ -1232,6 +1264,75 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     const sum = Fit.summary(rec.samples);
     $('xSum').textContent = [rec.name, fmt(sum.moving), sum.hasDist ? `${nf(sum.dist / 1000, 1)} km` : '', sum.avgPw != null ? `${Math.round(sum.avgPw)} W moy.` : ''].filter(Boolean).join(' · ');
   }
+  // ---------- Terminer ma séance → résumé
+  $('endBtn').addEventListener('click', () => { $('endConfirm').hidden = false; $('endYes').focus(); $('endConfirm').scrollIntoView({ block: 'nearest' }); });
+  $('endNo').addEventListener('click', () => { $('endConfirm').hidden = true; });
+  $('endYes').addEventListener('click', () => {
+    $('endConfirm').hidden = true;
+    if (rec) { rec.closed = true; rec.endedByMe = true; saveRec(); }
+    if (trainer && trainer.connected && trainer.canErg) trainer.setTarget(lowW()); // résistance légère pour la récup
+    if (room) Net.remove(riderPath()).catch(() => {});
+    showSummary();
+  });
+  $('xSumBtn').addEventListener('click', () => showSummary());
+  $('sumBack').addEventListener('click', () => {
+    if (rec && rec.endedByMe) { rec.closed = false; delete rec.endedByMe; saveRec(); } // la sortie reprend dans le même fichier
+    lastTarget = null; lastSlope = null; show('sRide');
+  });
+  $('sumLeave').addEventListener('click', () => $('leave').click());
+  $('sumFit').addEventListener('click', () => $('xFit').click());
+
+  function rideStats(samples, ftp) {
+    const pw = samples.map((x) => x.pw ?? 0), n = pw.length;
+    let np = null;
+    if (n >= 30) { // puissance normalisée : moyenne glissante sur 30 s, puissance 4, moyenne, racine 4e
+      let acc = 0, sum4 = 0, k = 0;
+      for (let i = 0; i < n; i++) { acc += pw[i]; if (i >= 30) acc -= pw[i - 30]; if (i >= 29) { sum4 += (acc / 30) ** 4; k++; } }
+      np = Math.pow(sum4 / k, 0.25);
+    }
+    const IF = np && ftp ? np / ftp : null, tss = IF ? (n * np * IF) / (ftp * 3600) * 100 : null;
+    const zones = UI.ZONES.map(() => 0);
+    if (ftp) pw.forEach((w) => { const z = zoneOf(w / ftp); if (z) zones[z.n - 1]++; });
+    return { np, IF, tss, kj: pw.reduce((a, w) => a + w, 0) / 1000, zones };
+  }
+  function showSummary() {
+    if (!rec || !rec.samples.length) { show('sRide'); return; }
+    const S = rec.samples, sum = Fit.summary(S), ftp = me.ftp || null, st = rideStats(S, ftp);
+    const d = new Date(S[0].t), r0 = (v) => (v == null ? '–' : Math.round(v));
+    $('sumTitle').textContent = rec.name || 'Sortie libre';
+    $('sumWhen').textContent = `${d.toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' })} · ${d.toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' })}`;
+    const tile = (lbl, val, unit, tip) => `<div class="tile"${tip ? ` title="${tip}"` : ''}><span class="label">${lbl}</span><span class="big">${val}${unit ? `<small>${unit}</small>` : ''}</span></div>`;
+    $('sumMain').innerHTML = [
+      tile('Durée', fmt(sum.moving)),
+      sum.hasDist ? tile('Distance', nf(sum.dist / 1000, 1), 'km') : '',
+      tile('Watts moyens', r0(sum.avgPw), 'W'),
+      tile('Puissance normalisée', r0(st.np), 'W', 'Puissance normalisée|Tient compte des variations : un effort en dents de scie fatigue plus que la même moyenne roulée régulièrement.'),
+      st.tss != null ? tile('TSS', r0(st.tss), '', 'TSS|Charge d’entraînement : 100 = une heure à ta FTP.') : '',
+    ].join('');
+    $('sumMore').innerHTML = [
+      tile('Watts max', r0(sum.maxPw), 'W'),
+      st.IF != null ? tile('IF', nf(st.IF, 2), '', 'Facteur d’intensité|Puissance normalisée divisée par ta FTP.') : '',
+      tile('Énergie', r0(st.kj), 'kJ'),
+      tile('Cadence moyenne', r0(sum.avgCad), 'rpm'),
+      sum.avgHr != null ? tile('Cardio moyen', r0(sum.avgHr), 'bpm') : '',
+      sum.maxHr != null ? tile('Cardio max', r0(sum.maxHr), 'bpm') : '',
+      sum.hasDist && sum.avgSpd != null ? tile('Vitesse moyenne', nf(sum.avgSpd, 1), 'km/h') : '',
+    ].join('');
+    // zones
+    const tot = S.length || 1;
+    $('sumZones').innerHTML = ftp ? UI.ZONES.map((z, i) => `<div class="zr" style="--zc:${zVar(z)}"><span>Z${z.n} · ${z.name}</span><span class="zb"><i style="width:${(st.zones[i] / tot) * 100}%"></i></span><span>${fmt(st.zones[i])}</span></div>`).join('')
+      : '<span class="hint">Entre ta FTP pour voir ton temps par zone.</span>';
+    // graphique : puissance lissée sur 10 s, ligne de la FTP
+    const sm = S.map((_, i) => { let a = 0, k = 0; for (let j = Math.max(0, i - 9); j <= i; j++) { a += S[j].pw ?? 0; k++; } return a / k; });
+    const top = Math.max(ftp ? ftp * 1.3 : 0, ...sm, 100), W = 600, H = 180, x = (i) => (i / Math.max(1, sm.length - 1)) * W, y = (v) => H - (v / top) * (H - 8);
+    const step = Math.max(1, Math.floor(sm.length / 600)), pts = [];
+    for (let i = 0; i < sm.length; i += step) pts.push(`${x(i).toFixed(1)},${y(sm[i]).toFixed(1)}`);
+    $('sumChart').innerHTML = `<polygon points="0,${H} ${pts.join(' ')} ${W},${H}" fill="var(--brand2)" fill-opacity=".25"/><polyline points="${pts.join(' ')}" fill="none" stroke="var(--brand2)" stroke-width="2" vector-effect="non-scaling-stroke"/>`
+      + (ftp ? `<line x1="0" x2="${W}" y1="${y(ftp)}" y2="${y(ftp)}" stroke="var(--muted)" stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/>` : '');
+    $('sumChartHint').textContent = ftp ? `Moyenne sur 10 s · pointillés : ta FTP (${ftp} W)` : 'Moyenne sur 10 s';
+    show('sSummary');
+  }
+
   $('xFit').addEventListener('click', () => {
     const d = new Date(rec.samples[0].t), p = (n) => String(n).padStart(2, '0');
     const a = document.createElement('a');
