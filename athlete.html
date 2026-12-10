@@ -1245,7 +1245,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
       $('cDelta').style.color = Math.abs(d) <= 5 ? '#3ddc84' : d < 0 ? '#ff7a70' : '#ffcf6b';
     } else $('cDelta').textContent = '';
     const nx = W && !o.done ? W.segments[o.i + 1] : null;
-    $('cNext').textContent = nx ? `${segLabel(nx)} · ${nx.p0 == null ? 'libre' : Math.round(nx.p0 * me.ftp * intensity) + ' W'}` : (W ? 'Fin de la séance' : '–');
+    $('cNext').textContent = nx ? `${segLabel(nx)} · ${nx.p0 == null ? 'libre' : Math.round(nx.p0 * me.ftp * intensity) + ' W'} · ${fmt(nx.dur)}` : (W ? 'Fin de la séance' : '–');
     $('cTime').textContent = W ? fmt(W.total) : '0:00'; $('cEl').textContent = fmt(o.t);
     $('cRemLbl').textContent = isFree() ? 'Écoulé' : 'Reste';
     $('courseView').classList.toggle('free-ride', isFree());
