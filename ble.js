@@ -334,25 +334,31 @@
     OBC_HAPTIC = 'd273f682-d548-419d-b9d1-fa0472345229', OBC_APP = 'd273f683-d548-419d-b9d1-fa0472345229';
   const OBC_IDS = [0x01, 0x02, 0x30, 0x31, 0x38]; // vitesse +/−, difficulté +/−, changer de mode
   // Zwift Click (1re version) : service Zwift, poignée de main « RideOn », boutons non chiffrés.
-  // Message 0x37 + protobuf { 1: plus, 2: moins }, valeur 0 = appuyé. (Click v2 et Ride : chiffrés, non pris en charge.)
+  // Message 0x37 + protobuf { 1: plus, 2: moins }, valeur 0 = appuyé.
+  // Zwift Click v2 et Ride : service 0xFC82, mêmes caractéristiques, « RideOn » puis FF 04 00 ; chaque moitié de la Click v2
+  // est un appareil Bluetooth à part. Message 0x23 + protobuf { 1: masque des boutons }, bit à 0 = appuyé.
+  // La Click v2 n'envoie ses boutons que si elle a été déverrouillée par Zwift dans les dernières 24 h environ.
+  const ZW2 = 0xfc82;
+  const RIDE_MASK = { 0x01000: 0x01, 0x00200: 0x01, 0x00100: 0x02, 0x02000: 0x02, 0x00002: 0x30, 0x00008: 0x31 }; // shift + (droite) / − (gauche), haut / bas
   const ZW = '00000001-19ca-4651-86e5-fa29dcdd09d1', ZW_ASYNC = '00000002-19ca-4651-86e5-fa29dcdd09d1',
     ZW_RX = '00000003-19ca-4651-86e5-fa29dcdd09d1', ZW_TX = '00000004-19ca-4651-86e5-fa29dcdd09d1';
-  function Controller() { this.connected = false; this.name = null; this.onButton = () => {}; this.onDisconnect = () => {}; this._down = {}; }
+  function Controller() { this.connected = false; this.name = null; this.onButton = () => {}; this.onDisconnect = () => {}; this.onLocked = () => {}; this._down = {}; }
   // Les home trainers compatibles Zwift (KICKR CORE récent, Zwift Hub…) exposent le même service que la Click : on les refuse
   const TRAINER_NAME = /kickr|hub|tacx|neo|flux|wahoo|elite|direto|suito|saris|jetblack|wattbike|trainer/i;
   Controller.isTrainer = (dev, excludeIds) => !!dev && ((excludeIds || []).includes(dev.id) || TRAINER_NAME.test(dev.name || ''));
-  Controller.prototype.connect = async function (excludeIds) {
+  Controller.prototype.connect = async function (excludeIds, takenIds) {
     if (!Trainer.supported()) throw new TrainerError('unsupported', 'Bluetooth non disponible dans ce navigateur.');
     let dev;
     try {
       dev = await navigator.bluetooth.requestDevice({
-        filters: [{ services: [OBC] }, { services: [ZW] }, { manufacturerData: [{ companyIdentifier: 0x094a }] }, { namePrefix: 'Zwift' }],
-        optionalServices: [OBC, ZW],
+        filters: [{ services: [OBC] }, { services: [ZW] }, { services: [ZW2] }, { manufacturerData: [{ companyIdentifier: 0x094a }] }, { namePrefix: 'Zwift' }],
+        optionalServices: [OBC, ZW, ZW2],
       });
     } catch (e) {
       if (e && e.name === 'NotFoundError') throw new TrainerError('cancel', 'Aucune manette choisie.');
       throw new TrainerError('connect', describe(e));
     }
+    if ((takenIds || []).includes(dev.id)) throw new TrainerError('taken', `${dev.name || 'Cette manette'} est déjà connectée : choisis l’autre moitié dans la liste.`);
     return this.useDevice(dev, excludeIds);
   };
   Controller.prototype.useDevice = function (dev, excludeIds) {
@@ -364,6 +370,8 @@
   Controller.prototype.reconnect = async function () {
     try {
       const server = await withTimeout(this.dev.gatt.connect(), 15000);
+      const zw2 = await svc(server, ZW2);
+      if (zw2) { await this._zwift(zw2, true); this.connected = true; return this; }
       const zw = await svc(server, ZW);
       if (zw) { await this._zwift(zw); this.connected = true; return this; }
       const service = await server.getPrimaryService(OBC);
@@ -381,22 +389,44 @@
     this.connected = true;
     return this;
   };
-  Controller.prototype._zwift = async function (service) {
-    this.kind = 'zwift';
+  Controller.prototype._zwift = async function (service, v2) {
+    this.kind = v2 ? 'zwift2' : 'zwift'; this.locked = false;
     const onMsg = (ev) => this._zparse(ev.target.value);
     for (const id of [ZW_ASYNC, ZW_TX]) { const c = await chr(service, id); if (c) { c.oncharacteristicvaluechanged = onMsg; try { await c.startNotifications(); } catch (e) { /* facultatif */ } } }
     const rx = await service.getCharacteristic(ZW_RX);
     const hello = new TextEncoder().encode('RideOn');
-    await (rx.writeValueWithoutResponse ? rx.writeValueWithoutResponse(hello) : rx.writeValue(hello));
+    const send = (b) => (rx.writeValueWithoutResponse ? rx.writeValueWithoutResponse(b) : rx.writeValue(b));
+    await send(hello);
+    if (v2) { await new Promise((ok) => setTimeout(ok, 500)); await send(Uint8Array.from([0xff, 0x04, 0x00])); }
   };
-  Controller.prototype._zparse = function (dv) {
-    if (dv.byteLength < 2 || dv.getUint8(0) !== 0x37) return; // 0x37 = boutons du Click
-    const st = {}; let o = 1; // protobuf : clé (numéro << 3 | type), puis entier variable
+  // protobuf : { numéro de champ: valeur } pour les entiers ; les autres champs sont sautés
+  function protoInts(dv, o) {
+    const st = {};
+    const varint = () => { let v = 0, m = 1, b; do { if (o >= dv.byteLength) return v; b = dv.getUint8(o++); v += (b & 0x7f) * m; m *= 128; } while (b & 0x80 && o < dv.byteLength); return v; };
     while (o < dv.byteLength) {
-      const key = dv.getUint8(o++); let v = 0, sh = 0, b;
-      do { b = dv.getUint8(o++); v |= (b & 0x7f) << sh; sh += 7; } while (b & 0x80 && o < dv.byteLength);
-      st[key >> 3] = v;
+      const key = varint(), f = Math.floor(key / 8), t = key & 7;
+      if (t === 0) st[f] = varint();
+      else if (t === 2) { const n = varint(); o += n; }
+      else if (t === 1) o += 8;
+      else if (t === 5) o += 4;
+      else break;
     }
+    return st;
+  }
+  Controller.prototype._zparse = function (dv) {
+    if (dv.byteLength < 2) return;
+    const op = dv.getUint8(0);
+    if (op === 0xff && dv.getUint8(1) === 0x03) { if (!this.locked) { this.locked = true; this.onLocked(); } return; } // défi de déverrouillage (Click v2)
+    if (op === 0x23) { // Click v2 / Ride
+      const st = protoInts(dv, 1); if (!(1 in st)) return;
+      this.locked = false;
+      const down = {};
+      for (const m of Object.keys(RIDE_MASK)) { const id = RIDE_MASK[m]; if (Math.floor(st[1] / m) % 2 === 0) down[id] = true; }
+      for (const id of [0x01, 0x02, 0x30, 0x31]) { if (down[id] && !this._down[id]) this.onButton(id); this._down[id] = !!down[id]; }
+      return;
+    }
+    if (op !== 0x37) return; // 0x37 = boutons du Click
+    const st = protoInts(dv, 1);
     const map = { 1: 0x01, 2: 0x02 }; // plus → vitesse +, moins → vitesse −
     for (const f of [1, 2]) {
       if (!(f in st)) continue;

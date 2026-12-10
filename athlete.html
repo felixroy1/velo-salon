@@ -240,7 +240,8 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
         <div class="srow"><span class="sname">Cardio</span><span class="sval" id="v-hr">Non connectée</span><span class="sbtns"><button id="b-hr" title="Ceinture cardio|Connecte ta ceinture ou ta montre (Bluetooth) pour afficher ta fréquence cardiaque.">Connecter</button><button class="sx" id="x-hr" hidden aria-label="Déconnecter" title="Déconnecter">✕</button></span></div>
         <div class="srow"><span class="sname">Puissance</span><span class="sval" id="v-pm">Non connecté</span><span class="sbtns"><button id="b-pm" title="Capteur de puissance|Utilise les watts de tes pédales ou de ton pédalier plutôt que ceux du home trainer.">Connecter</button><button class="sx" id="x-pm" hidden aria-label="Déconnecter" title="Déconnecter">✕</button></span></div>
         <div class="srow"><span class="sname">Cadence</span><span class="sval" id="v-csc">Non connecté</span><span class="sbtns"><button id="b-csc" title="Capteur de cadence|Affiche ta cadence si ton home trainer ne la donne pas.">Connecter</button><button class="sx" id="x-csc" hidden aria-label="Déconnecter" title="Déconnecter">✕</button></span></div>
-        <div class="srow"><span class="sname">Manette <span class="hint">(facultatif)</span></span><span class="sval" id="v-ctl">Non connectée</span><span class="sbtns"><button id="b-ctl" title="Manette|Stages SB200, ou Zwift Click, Play, Ride et Di2 avec l'appli BikeControl (protocole OpenBikeControl). Vitesse + / − : pente en mode libre, intensité en ERG.">Connecter</button><button class="sx" id="x-ctl" hidden aria-label="Déconnecter" title="Déconnecter">✕</button></span></div>
+        <div class="srow"><span class="sname">Manette <span class="hint">(facultatif)</span></span><span class="sval" id="v-ctl">Non connectée</span><span class="sbtns"><button id="b-ctl" title="Manette|Zwift Click et Click v2 en direct (pour la v2, connecte une moitié ici, l'autre sur la ligne Manette 2). Stages SB200, ou Zwift Play, Ride et Di2 avec l'appli BikeControl (protocole OpenBikeControl). Vitesse + / − : pente en mode libre, intensité en ERG.">Connecter</button><button class="sx" id="x-ctl" hidden aria-label="Déconnecter" title="Déconnecter">✕</button></span></div>
+        <div class="srow" id="row-ctl2" hidden><span class="sname">Manette 2 <span class="hint">(Click v2)</span></span><span class="sval" id="v-ctl2">Non connectée</span><span class="sbtns"><button id="b-ctl2" title="2e moitié de la Zwift Click v2|Chaque moitié de la Click v2 se connecte à part : choisis l’autre dans la liste. La + passe la vitesse au-dessus, la − en dessous.">Connecter</button><button class="sx" id="x-ctl2" hidden aria-label="Déconnecter" title="Déconnecter">✕</button></span></div>
         <p class="hint" id="sensorMsg" style="margin:0">La puissance et la cadence viennent du home trainer quand il les donne. Les ceintures et capteurs acceptent souvent 2 connexions, tu peux les garder dans ton appli en même temps.</p>
       </div>
     </div>
@@ -446,14 +447,14 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
   let noControl = false, failedTrainer = null; // noControl : home trainer lu mais pas pilotable
   const lowW = () => Math.round((me.ftp || 150) * 0.4);
   const sensors = { hr: null, pm: null, csc: null };
-  let ctl = null, ctlMsg = '', ctlMsgAt = 0;        // manette OpenBikeControl
+  let ctl = null, ctl2 = null, ctlMsg = '', ctlMsgAt = 0, ctlMsgFrom = null; // manettes (ctl2 : 2e moitié d'une Zwift Click v2)
   const knownDev = store.json('knownDevices') || {}; // rôle → identifiant Bluetooth, pour reconnecter sans la liste
   const remember = (role, x) => { if (x && x.dev && x.dev.id) { knownDev[role] = x.dev.id; store.set('knownDevices', JSON.stringify(knownDev)); } };
   const searching = {};                              // rôle → nom de l'appareil recherché
   const SENSOR_LBL = { hr: 'Ceinture cardio', pm: 'Capteur de puissance', csc: 'Capteur de cadence' };
   // Libérer un appareil d'une ligne sans toucher aux autres : le lien Bluetooth n'est coupé que si plus aucune ligne ne s'en sert
   const devId = (x) => x && x.dev && x.dev.id;
-  const inUse = (id, except) => !!id && [trainer, sensors.hr, sensors.pm, sensors.csc, ctl].some((x) => x && x !== except && devId(x) === id);
+  const inUse = (id, except) => !!id && [trainer, sensors.hr, sensors.pm, sensors.csc, ctl, ctl2].some((x) => x && x !== except && devId(x) === id);
   function release(old, arg) {
     if (!old) return Promise.resolve();
     old.onDisconnect = () => {}; if ('onButton' in old) old.onButton = () => {};
@@ -597,11 +598,15 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     else set('csc', 'Non connecté');
     btn('csc', cscOn ? 'Changer' : trCad ? 'Capteur…' : 'Connecter');
     // manette
-    const ctlOn = ctl && ctl.connected;
-    set('ctl', ctlOn ? (ctlMsg && Date.now() - ctlMsgAt < 3000 ? `${ctl.name} · ${ctlMsg}` : ctl.name) : 'Non connectée', ctlOn);
+    const ctlOn = ctl && ctl.connected, ctl2On = ctl2 && ctl2.connected;
+    const ctlTxt2 = (c) => c.locked ? `${c.name} · verrouillée (voir ci-dessous)` : ctlMsg && ctlMsgFrom === c && Date.now() - ctlMsgAt < 3000 ? `${c.name} · ${ctlMsg}` : c.name;
+    set('ctl', ctlOn ? ctlTxt2(ctl) : 'Non connectée', ctlOn && !ctl.locked);
     btn('ctl', ctlOn ? 'Changer' : 'Connecter');
+    $('row-ctl2').hidden = !(ctl2 || (ctl && ctl.kind === 'zwift2') || searching.ctl2);
+    set('ctl2', ctl2On ? ctlTxt2(ctl2) : 'Non connectée · connecte l’autre moitié', ctl2On && !ctl2.locked);
+    btn('ctl2', ctl2On ? 'Changer' : 'Connecter');
     // ✕ pour déconnecter ; « recherche » pendant la reconnexion automatique
-    const on = { tr: tc, hr: hrOn, pm: pmOn, csc: cscOn, ctl: ctlOn };
+    const on = { tr: tc, hr: hrOn, pm: pmOn, csc: cscOn, ctl: ctlOn, ctl2: ctl2On };
     for (const k of Object.keys(on)) {
       $('x-' + k).hidden = !on[k];
       if (!on[k] && searching[k]) set(k, `Recherche de ${searching[k]}…`);
@@ -727,14 +732,15 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
   async function autoConnect() { // home trainer, cardio, capteurs, manette déjà choisis une fois : reconnexion sans la liste
     if (autoDone || Net.TEST) return; autoDone = true;
     const devs = await Trainer.known(); if (!devs.length) return;
-    if (knownDev.ctl && (knownDev.ctl === knownDev.tr || Controller.isTrainer(devs.find((d) => d.id === knownDev.ctl)))) { delete knownDev.ctl; store.set('knownDevices', JSON.stringify(knownDev)); } // ancienne erreur : home trainer pris pour une manette
+    for (const r of ['ctl', 'ctl2']) if (knownDev[r] && (knownDev[r] === knownDev.tr || Controller.isTrainer(devs.find((d) => d.id === knownDev[r])))) { delete knownDev[r]; store.set('knownDevices', JSON.stringify(knownDev)); } // ancienne erreur : home trainer pris pour une manette
     const find = (role) => knownDev[role] && devs.find((d) => d.id === knownDev[role]);
     const jobs = [
       ['tr', () => !trainer || !trainer.connected, async (d) => { const t = new Trainer(); await t.useDevice(d, mode); adoptTrainer(t); }],
       ['hr', () => !(sensors.hr && sensors.hr.connected), async (d) => { const x = new Sensor('hr'); await x.useDevice(d); adoptSensor('hr', x); }],
       ['pm', () => !(sensors.pm && sensors.pm.connected), async (d) => { const x = new Trainer(); await x.useDevice(d, 'read'); adoptSensor('pm', x); }],
       ['csc', () => !(sensors.csc && sensors.csc.connected), async (d) => { const x = new Sensor('csc'); await x.useDevice(d); adoptSensor('csc', x); }],
-      ['ctl', () => !(ctl && ctl.connected), async (d) => { const c = new Controller(); await c.useDevice(d, trainerIds()); adoptCtl(c); }],
+      ['ctl', () => !(ctl && ctl.connected), async (d) => { const c = new Controller(); await c.useDevice(d, trainerIds()); adoptCtl(c, 'ctl'); }],
+      ['ctl2', () => !(ctl2 && ctl2.connected), async (d) => { const c = new Controller(); await c.useDevice(d, trainerIds()); adoptCtl(c, 'ctl2'); }],
     ];
     for (const [role, needed, go] of jobs) { const d = find(role); if (d && needed()) searching[role] = d.name || 'appareil'; }
     renderSensors();
@@ -952,7 +958,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
   };
   // ---------- Manette OpenBikeControl : vitesse + / − = pente (libre) ou intensité (ERG)
   const ergActive = () => !noControl && (isFree() ? freeErgOn() : ergOn);
-  function onCtlButton(id) {
+  function onCtlButton(id, src) {
     const act = Controller.ACTIONS[id]; if (!act) return;
     if (id === 0x01 || id === 0x02) { const dir = id === 0x01 ? 1 : -1; if (ergActive() && !isFree()) $(dir > 0 ? 'iPlus' : 'iMinus').click(); else stepCtl(dir); }
     else if (id === 0x30) $('iPlus').click();
@@ -960,29 +966,41 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     else if (id === 0x38 && !noControl) $(ergActive() ? 'cFree' : 'cErg').click();
     const g = gearState();
     const now = id === 0x30 || id === 0x31 || (ergActive() && !isFree()) ? `intensité ${Math.round(intensity * 100)} %` : isFree() && freeErgOn() ? `${freeWatts()} W` : g ? `vitesse ${g.n}/${g.total}` : `pente ${slope} %`;
-    ctlMsg = `${act} → ${now}`; ctlMsgAt = Date.now(); ctl.buzz(); renderSensors();
+    ctlMsg = `${act} → ${now}`; ctlMsgAt = Date.now(); ctlMsgFrom = src; src.buzz(); renderSensors();
   }
   const trainerIds = () => [trainer && trainer.dev && trainer.dev.id, sensors.pm && sensors.pm.dev && sensors.pm.dev.id, knownDev.tr].filter(Boolean);
   // Couper la manette sans jamais couper le home trainer (même appareil Bluetooth)
-  const dropCtl = (c) => { if (ctl === c) ctl = null; release(c); };
-  function adoptCtl(c) {
-    const oldCtl = ctl;
-    c.onButton = onCtlButton; c.onDisconnect = () => { renderSensors(); syncControl(); }; ctl = c; if (oldCtl && oldCtl !== c) release(oldCtl); setTimeout(syncControl, 0); window.__ctl = Net.TEST ? c : undefined;
-    if (!(c instanceof SimController)) remember('ctl', c);
+  const dropCtl = (c) => { if (ctl === c) ctl = null; if (ctl2 === c) ctl2 = null; release(c); };
+  const LOCKED_MSG = 'Ta Zwift Click v2 est verrouillée : elle n’envoie ses boutons qu’après avoir été utilisée avec Zwift (déverrouillage valable environ 24 h). Ouvre Zwift avec ta Click, puis ferme Zwift et reconnecte-la ici. Autre solution : l’appli BikeControl (connexion « OpenBikeControl »).';
+  function adoptCtl(c, slot) {
+    const old = slot === 'ctl2' ? ctl2 : ctl;
+    c.onButton = (id) => onCtlButton(id, c); c.onDisconnect = () => { renderSensors(); syncControl(); };
+    c.onLocked = () => { $('sensorMsg').textContent = LOCKED_MSG; renderSensors(); };
+    if (slot === 'ctl2') ctl2 = c; else ctl = c;
+    if (old && old !== c) release(old); setTimeout(syncControl, 0); window.__ctl = Net.TEST ? c : undefined;
+    if (!(c instanceof SimController)) remember(slot, c);
   }
-  $('x-ctl').addEventListener('click', () => { if (ctl) { dropCtl(ctl); ctl = null; } renderSensors(); syncControl(); });
-  $('b-ctl').addEventListener('click', async () => {
-    const b = $('b-ctl');
+  ['ctl', 'ctl2'].forEach((slot) => {
+    $('x-' + slot).addEventListener('click', () => {
+      const c = slot === 'ctl2' ? ctl2 : ctl; if (c) dropCtl(c);
+      if (slot === 'ctl2') delete knownDev.ctl2; else if (ctl2) { ctl = ctl2; ctl2 = null; } // la 2e moitié remonte d'une ligne
+      store.set('knownDevices', JSON.stringify(knownDev)); renderSensors(); syncControl();
+    });
+    $('b-' + slot).addEventListener('click', () => connectCtl(slot));
+  });
+  async function connectCtl(slot) {
+    const b = $('b-' + slot);
     b.disabled = true; b.textContent = 'Connexion…';
     try {
       const c = Net.TEST && !Trainer.supported() ? new SimController() : new Controller();
-      await c.connect(trainerIds()); adoptCtl(c);
+      const other = slot === 'ctl2' ? ctl : ctl2; // l'autre moitié déjà connectée n'est pas un choix valable
+      await c.connect(trainerIds(), [devId(other)].filter(Boolean)); adoptCtl(c, slot);
     } catch (e) {
-      if (e.kind === 'trainer') $('sensorMsg').textContent = e.message;
+      if (e.kind === 'trainer' || e.kind === 'taken') $('sensorMsg').textContent = e.message;
       else if (e.kind !== 'cancel') $('sensorMsg').textContent = `Manette : connexion impossible. Avec une manette Zwift, lance l'appli BikeControl et active sa connexion « OpenBikeControl ». (${e.message})`;
     } finally { b.disabled = false; renderSensors(); }
-  });
-  const hasCtl = () => !!(ctl && ctl.connected);  // vitesses virtuelles seulement avec une manette (Zwift Click…)
+  }
+  const hasCtl = () => !!((ctl && ctl.connected) || (ctl2 && ctl2.connected));  // vitesses virtuelles seulement avec une manette (Zwift Click…)
   const libreMode = () => !noControl && (isFree() ? !freeErg : !ergOn);
   const vgMode = () => libreMode() && hasCtl();
   function vgSend(G, cad, pw, running) {
@@ -1465,7 +1483,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
   setInterval(render, 200);
   addEventListener('pagehide', () => {
     if (trainer) trainer.disconnect(lowW());
-    disconnectSensors(); if (ctl) ctl.disconnect(); flushTraining(); if (rec) saveRec();
+    disconnectSensors(); if (ctl) ctl.disconnect(); if (ctl2) ctl2.disconnect(); flushTraining(); if (rec) saveRec();
     if (room) Net.remove(riderPath());
   });
 
