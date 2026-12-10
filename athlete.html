@@ -369,11 +369,11 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
                 <div class="c-gear" id="cGearBox" hidden><span class="lbl" style="display:block;text-align:right">Vitesse</span><div class="c-remain" id="cGear">–</div></div>
                 <div><span class="lbl" style="display:block;text-align:right" id="cRemLbl">Reste</span><div class="c-remain" id="cRem">0:00</div></div>
               </div>
-              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="zchip" id="cZone">–</span><span style="color:#b4c2d0" id="cPct"></span></div>
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="zchip" id="cZone">–</span><span style="color:#b4c2d0" id="cPct"></span><span class="c-next"><span class="lbl">Suivant</span>&nbsp; <span id="cNext">–</span></span></div>
               <div class="tgt"><span class="lbl" id="cTgtLbl">Cible</span><b id="cTgt">–</b><span id="cDelta" style="font-size:14px"></span></div>
             </div>
             <div class="c-prof">
-              <div class="top"><span><span class="lbl">Suivant</span>&nbsp; <span id="cNext">–</span></span><span><span class="lbl">Durée</span>&nbsp; <b id="cTime">0:00</b></span></div>
+              <div class="top"><span style="margin-left:auto"><span class="lbl">Durée</span>&nbsp; <b id="cTime">0:00</b></span></div>
               <div class="chartwrap"><canvas id="cProf" aria-label="Profil de la séance avec ta position"></canvas></div><div class="c-freemsg"><b>Sortie libre</b><span id="cFreeMsg">Pas d’intervalles : chacun roule à son rythme. En côte, la résistance augmente ; en descente, elle diminue.</span></div>
             </div>
             <div class="c-dist">
@@ -1245,7 +1245,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
       $('cDelta').style.color = Math.abs(d) <= 5 ? '#3ddc84' : d < 0 ? '#ff7a70' : '#ffcf6b';
     } else $('cDelta').textContent = '';
     const nx = W && !o.done ? W.segments[o.i + 1] : null;
-    $('cNext').textContent = nx ? `${segLabel(nx)} · ${nx.p0 == null ? 'libre' : Math.round(nx.p0 * me.ftp * intensity) + ' W'} · dans ${fmt(o.rem)}` : (W ? 'Fin de la séance' : '–');
+    $('cNext').textContent = nx ? `${segLabel(nx)} · ${nx.p0 == null ? 'libre' : Math.round(nx.p0 * me.ftp * intensity) + ' W'}` : (W ? 'Fin de la séance' : '–');
     $('cTime').textContent = W ? fmt(W.total) : '0:00'; $('cEl').textContent = fmt(o.t);
     $('cRemLbl').textContent = isFree() ? 'Écoulé' : 'Reste';
     $('courseView').classList.toggle('free-ride', isFree());

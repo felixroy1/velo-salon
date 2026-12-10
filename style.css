@@ -135,6 +135,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .course .lbl { font: 600 13px var(--display); letter-spacing: .16em; color: #9fb0c0; text-transform: uppercase; }
 .course .c-me { border-left: 6px solid var(--zc, #9aa6b2); padding-left: 12px; display: grid; gap: 6px; align-content: start; }
 .course .c-me .row { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+.course .c-me .c-next { margin-left: auto; text-align: right; font-size: 14px; color: #b4c2d0; }
 .course .big-w { font: 700 clamp(56px, 6vw, 88px)/.95 var(--display); }
 .course .big-w small { font-size: .34em; color: #b4c2d0; margin-left: 4px; }
 .course .c-remain { font: 700 clamp(36px, 3.6vw, 54px)/1 var(--display); text-align: right; }
