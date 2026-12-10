@@ -114,7 +114,7 @@
       document.title = `Tableau · salle ${r.code}`;
       $('roomInfo').innerHTML = `Salle <b>${escapeHtml(r.code)}</b> · PIN <b>${escapeHtml(r.pin)}</b>`;
       if (r.hostCode) { hostCode = r.hostCode; $('hostBox').hidden = false; }
-      Net.on(Net.room(key) + '/riders', (v) => { riders = v || {}; draw(); });
+      Net.on(Net.room(key) + '/riders', (v) => { riders = v || {}; drawSoon(); });
       Net.on(Net.room(key) + '/session', (v) => {
         sess = v;
         if (v && v.workout) { const s = v.workout.segments; W = { total: v.workout.total, free: !!v.workout.free, segments: (Array.isArray(s) ? s : Object.values(s)).map((x) => Object.assign({ p0: null, p1: null }, x, { p1: x.p1 ?? x.p0 ?? null })) }; }
@@ -184,7 +184,10 @@
       </div>`;
     }).join('');
   }
-  setInterval(draw, 1000);
+  // chaque coureur envoie ses données toutes les 2 s : on regroupe, au plus 2 dessins par seconde
+  let drawT = null, drawnAt = 0;
+  function drawSoon() { if (drawT) return; drawT = setTimeout(() => { drawT = null; drawnAt = Date.now(); draw(); }, Math.max(0, 500 - (Date.now() - drawnAt))); }
+  setInterval(drawSoon, 1000);
   start();
 })();
 </script>

@@ -1346,7 +1346,9 @@
   };
   CourseView.prototype.start = function () {
     if (this.running) return; this.running = true;
-    const loop = (t) => { if (!this.running) return; this.frame(t); this._raf = requestAnimationFrame(loop); };
+    // 60 images/s au plus : sur un écran 120 Hz (MacBook Pro…), on dessine une image sur deux
+    let lastT = 0;
+    const loop = (t) => { if (!this.running) return; if (t - lastT >= 15) { lastT = t; this.frame(t); } this._raf = requestAnimationFrame(loop); };
     this._raf = requestAnimationFrame(loop);
   };
   CourseView.prototype.stop = function () { this.running = false; cancelAnimationFrame(this._raf); };
