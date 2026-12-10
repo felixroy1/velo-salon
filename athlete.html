@@ -674,7 +674,11 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
       if (!meta) throw new Error('Code ou PIN incorrect. Vérifie l’invitation de l’hôte.');
       room = { code, key }; me.name = name; saveMe();
       store.set('lastCode', code); pins[code] = pin; store.set('pins', JSON.stringify(pins));
-      Net.removeOnDisconnect(riderPath());
+      Net.removeOnDisconnect(riderPath()); resend();
+      if (!connWatch) { // après une coupure réseau : Firebase a déjà effacé la fiche et oublié la règle, on remet les deux
+        connWatch = true;
+        Net.onConnected((ok) => { if (ok && room) { Net.removeOnDisconnect(riderPath()); resend(); } });
+      }
       if (unsubSess) unsubSess();
       unsubSess = Net.on(Net.room(key) + '/session', onSession);
       if (unsubRiders) unsubRiders();
@@ -865,7 +869,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     if (trainer) trainer.disconnect(lowW());
     disconnectSensors(); flushTraining(); if (rec) saveRec();
     if (courseView) courseView.stop(); if (unsubRiders) { unsubRiders(); unsubRiders = null; }
-    if (room) Net.remove(riderPath());
+    if (room) Net.remove(riderPath()); resend();
     room = null; trainer = null; if (unsubSess) unsubSess(); updateWho(); show('sJoin');
   });
   // FTP utilisée = FTP de base × intensité ; les boutons Intensité la font varier par pas de 5 %
@@ -1371,7 +1375,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     if (trainer && trainer.connected && trainer.canErg) { trainer.setTarget(lowW()); lastTarget = lowW(); } // résistance légère pour la récup
     if (room) { // l'hôte garde ton bilan pour son écran de fin ; tu disparais de la carte et du classement
       const s = Fit.summary(rec.samples), b = best5Of(rec.samples);
-      Net.set(riderPath(), { name: me.name, mode, ftp: mode === 'erg' ? effFtp() : null, status: 'ended', power: null, sum: { s: s.moving, w: s.avgPw != null ? Math.round(s.avgPw) : null, d: s.hasDist ? Math.round(s.dist) : null, b: b != null ? Math.round(b) : null }, t: Net.TS }).catch(() => {});
+      resend(); Net.set(riderPath(), { name: me.name, mode, ftp: mode === 'erg' ? effFtp() : null, status: 'ended', power: null, sum: { s: s.moving, w: s.avgPw != null ? Math.round(s.avgPw) : null, d: s.hasDist ? Math.round(s.dist) : null, b: b != null ? Math.round(b) : null }, t: Net.TS }).catch(() => {});
     }
     showSummary(); if (fit) downloadFit();
   }
@@ -1468,17 +1472,29 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
-  // ---------- Envoi à l'hôte (1 fois par seconde)
+  // ---------- Envoi à l'hôte (toutes les 2 secondes, seulement ce qui a changé)
+  // Chaque envoi est relayé à toutes les pages de la salle : c'est le gros de la bande passante Firebase.
+  // `sent` = dernier état envoyé ; null = renvoyer la fiche complète (arrivée, reconnexion, fiche effacée, erreur).
+  let sent = null, sendTick = 0, connWatch = false;
+  const resend = () => { sent = null; };
   setInterval(() => {
     if (!room || $('sRide').hidden) return;
     const r = render() || {};
     trackTraining(r); recordSample(r); render5(); renderExport(r); checkEnd();
-    Net.set(riderPath(), {
+    const cur = {
       name: me.name, mode, ftp: mode === 'erg' ? effFtp() : null, erg: mode === 'erg' ? ergEff() && !noControl : null,
       power: r.pw ?? null, cad: r.cad ?? null, target: r.target ?? null, hr: r.hr ?? null,
       dist: Math.round(myDist * 10) / 10, spd: Math.round(mySpeed * 10) / 10,
-      status: r.st, sum: endSum, b5: live5(), t: Net.TS,
-    }).catch(() => {});
+      status: r.st, sum: endSum, b5: live5(),
+    };
+    sendTick++;
+    const same = (k) => JSON.stringify(cur[k] ?? null) === JSON.stringify(sent[k] ?? null);
+    const urgent = sent && (!same('sum') || !same('status')); // bilan de fin, état du home trainer : tout de suite
+    if (sent && !urgent && sendTick % 2) return;
+    const full = !sent || sendTick % 30 < 2; // fiche complète au moins toutes les 30 s, par sécurité
+    const diff = {}; if (!full) Object.keys(cur).forEach((k) => { if (!same(k)) diff[k] = cur[k]; });
+    const p = full ? Net.set(riderPath(), Object.assign({}, cur, { t: Net.TS })) : Net.update(riderPath(), Object.assign(diff, { t: Net.TS }));
+    sent = cur; p.catch(resend);
   }, 1000);
   setInterval(render, 200);
   addEventListener('pagehide', () => {

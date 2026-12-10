@@ -1304,7 +1304,7 @@
     const seen = new Set();
     list.forEach((r) => {
       seen.add(r.id);
-      const age = Math.min(Math.max((now - r.at) / 1000, 0), 2.5);
+      const age = Math.min(Math.max((now - r.at) / 1000, 0), 4); // mises à jour toutes les 2 s + réseau
       const target = r.dist + (moving ? (r.speed / 3.6) * age : 0);
       let s = this.map.get(r.id);
       if (!s || Math.abs(target - s.d) > 80) { s = { d: target }; this.map.set(r.id, s); }
@@ -1508,7 +1508,7 @@
     let groupD, gSpeed;
     if (fixed) { groupD = fixed.d; gSpeed = fixed.v; }
     else {
-      const proj = list.map((r) => r.dist + (moving ? (r.speed / 3.6) * Math.min(Math.max((nowP - r.at) / 1000, 0), 2.5) : 0));
+      const proj = list.map((r) => r.dist + (moving ? (r.speed / 3.6) * Math.min(Math.max((nowP - r.at) / 1000, 0), 4) : 0));
       groupD = proj.reduce((a, b) => a + b, 0) / proj.length;
       gSpeed = list.reduce((a, r) => a + (r.speed || 0), 0) / list.length;
     }
