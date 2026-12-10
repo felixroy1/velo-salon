@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205j">
-<script src="theme.js?v=20261205j"></script>
+<link rel="stylesheet" href="style.css?v=20261210b">
+<script src="theme.js?v=20261210b"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
@@ -44,8 +44,12 @@ form { display: grid; gap: 14px; }
 .dot.warn { background: var(--warn); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .export { display: grid; gap: 12px; }
-.end-confirm { display: grid; gap: 10px; border-left: 3px solid var(--warn, #e0a100); }
+.end-confirm { width: min(480px, calc(100vw - 32px)); }
+.end-confirm[open] { display: grid; gap: 12px; }
+.end-confirm h2 { margin: 0; font-size: 22px; }
 .end-confirm p { margin: 0; }
+.end-confirm .end-btns { display: grid; gap: 8px; margin-top: 4px; }
+.end-confirm .end-btns button { min-height: 44px; }
 .sum-head h1 { margin: 0 0 4px; font-size: clamp(26px, 5vw, 38px); }
 .sum-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 .sum-grid .tile .big { font-size: clamp(34px, 7vw, 52px); }
@@ -320,6 +324,10 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
           <button id="iPlus" aria-label="Augmenter l'intensité de 5 %" title="Intensité +5 %|Monte toutes tes cibles de 5 % (change ta FTP).">+</button>
         </span>
         <span class="hint" id="cHint"></span>
+        <button id="endTop" hidden title="Terminer ma séance|Arrête ta sortie pour toi seulement et télécharge ton fichier .FIT. La séance continue pour les autres.">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></svg>
+          <span>Terminer ma séance</span>
+        </button>
         <button id="fsBtn" title="Plein écran|Touche Échap pour sortir.">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
           <span id="fsTxt">Plein écran</span>
@@ -340,6 +348,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
         <div class="tile"><span class="label">Cadence</span><span class="big" id="eCad">–</span></div>
         <div class="tile" id="eHrTile" hidden><span class="label">Cardio</span><span class="big" id="eHr">–</span></div>
         <div class="tile"><span class="label">Temps écoulé</span><span class="big" id="eEl">0:00</span></div>
+        <div class="tile" title="Meilleur 5 min|Ta meilleure moyenne de watts sur 5 minutes de pédalage depuis le début de la sortie. Se met à jour en direct."><span class="label">Meilleur 5 min</span><span class="big" id="eB5">–</span><span id="eB5Hint" class="hint"></span></div>
       </div>
 
       <div class="panel chartp"><div class="chartwrap"><canvas id="eChart" aria-label="Profil de la séance en watts"></canvas></div></div>
@@ -370,6 +379,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
               <div><span class="lbl">Temps écoulé</span><div><b id="cEl">0:00</b></div></div>
               <div><span class="lbl">Km parcourus</span><div><b id="cTot">0,00</b><small>km</small></div></div>
               <div><span class="lbl">Watts moyens</span><div><b id="cAvg">–</b><small>W</small></div></div>
+              <div title="Meilleur 5 min|Ta meilleure moyenne de watts sur 5 minutes de pédalage depuis le début de la sortie."><span class="lbl">Meilleur 5 min</span><div><b id="cB5">–</b><small>W</small></div></div>
               <div><span class="lbl">Vitesse</span><div><b id="cSpd">0,0</b><small>km/h</small></div></div>
             </div>
           </div>
@@ -394,10 +404,16 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
       <button id="endBtn" title="Terminer|Arrête ta sortie et affiche ton résumé. Les autres continuent.">Terminer ma séance</button>
       <button id="leave" title="Quitter la salle|Déconnecte ton home trainer et quitte la séance.">Quitter la salle</button>
     </div>
-    <div class="panel end-confirm" id="endConfirm" hidden role="alertdialog" aria-labelledby="endQ">
-      <p id="endQ"><b>Tu es sûr ?</b> Ta sortie s'arrête ici et ton résumé s'affiche. Les autres continuent sans toi.</p>
-      <div class="actions"><button class="primary" id="endYes">Oui, terminer</button><button id="endNo">Non, continuer</button></div>
-    </div>
+    <dialog id="endConfirm" class="end-confirm" aria-labelledby="endQ">
+      <h2 id="endQ">Terminer ta séance ?</h2>
+      <p>Ta sortie s'arrête ici <b>pour toi seulement</b> : la séance continue pour les autres. Ton résumé s'affiche et ta résistance baisse pour la récupération.</p>
+      <p class="hint" id="endFitNote" hidden>Moins d'une minute de pédalage : pas encore de fichier .FIT.</p>
+      <div class="end-btns">
+        <button class="primary" id="endYesFit" title="Terminer et .FIT|Arrête ta sortie et télécharge ton fichier .FIT tout de suite.">Terminer et télécharger le .FIT</button>
+        <button id="endYes" title="Terminer|Arrête ta sortie et affiche ton résumé. Le .FIT y reste disponible.">Terminer sans télécharger</button>
+        <button id="endNo" title="Continuer|Reviens à ta séance.">Continuer à rouler</button>
+      </div>
+    </dialog>
   </section>
 </div>
 
@@ -406,13 +422,13 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205j"></script>
-<script src="ui.js?v=20261205j"></script>
-<script src="net.js?v=20261205j"></script>
-<script src="tips.js?v=20261205j"></script>
-<script src="ble.js?v=20261205j"></script>
-<script src="map.js?v=20261205j"></script>
-<script src="fit.js?v=20261205j"></script>
+<script src="config.js?v=20261210b"></script>
+<script src="ui.js?v=20261210b"></script>
+<script src="net.js?v=20261210b"></script>
+<script src="tips.js?v=20261210b"></script>
+<script src="ble.js?v=20261210b"></script>
+<script src="map.js?v=20261210b"></script>
+<script src="fit.js?v=20261210b"></script>
 <script>
 (function () {
   'use strict';
@@ -479,6 +495,8 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     $('cElevBox').hidden = !Course.world(id).elev;
   }
   let avgSum = 0, avgTime = 0; // watts moyens de la séance (pendant qu'elle roule)
+  let endedRide = null; // sortie que l'athlète a terminée pour lui seul (la séance continue pour les autres)
+  const meEnded = () => endedRide != null && !!sess && String(sess.ride || sess.startAt) === endedRide;
   // ---------- Meilleurs temps par parcours : un tour complet fait entièrement en mode Course
   let lapIdx = 0, lapStartT = 0, lapValid = true, lapMsg = null, lapMsgUntil = 0;
   function submitLap(courseId, time) {
@@ -1063,7 +1081,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     const t = W ? UI.elapsedOf(sess, now, total) : 0;
     const cd = UI.countdownOf(sess, now);
     const started = sess && ((sess.state === 'running' && cd <= 0) || sess.state === 'paused');
-    const done = sess && sess.state === 'done';
+    const done = sess && (sess.state === 'done' || meEnded()); // terminée par l'hôte, ou par moi seul
     const i = W ? UI.segIndexAt(W, Math.min(t, total - 0.001)) : 0;
     const s = W ? W.segments[i] : null;
     const into = s ? Math.min(Math.max(t - s.start, 0), s.dur) : 0, rem = s ? s.dur - into : 0;
@@ -1292,7 +1310,26 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     if (erg && myDist < rec.raw - 1) rec.off += rec.raw; // compteur remis à zéro à la reprise : la distance de la sortie continue
     if (erg) rec.raw = myDist;
     rec.samples.push({ t: Date.now(), pw: r.pw, cad: r.cad, hr: r.hr, dist: erg ? Math.round((rec.off + myDist) * 10) / 10 : null, spd: erg ? Math.round(mySpeed * 10) / 10 : null, alt: ev ? Math.round(ev.alt * 10) / 10 : null });
-    if (rec.samples.length % 15 === 0) saveRec();
+    update5(); if (rec.samples.length % 15 === 0) saveRec();
+  }
+  // ---------- Meilleur 5 min : meilleure moyenne de watts sur 300 s de pédalage, pour toute la sortie (les pauses ne comptent pas)
+  const W5 = 300;
+  function best5Of(samples) {
+    let best = null, acc = 0;
+    for (let i = 0; i < samples.length; i++) { acc += samples[i].pw ?? 0; if (i >= W5) acc -= samples[i - W5].pw ?? 0; if (i >= W5 - 1 && (best == null || acc / W5 > best)) best = acc / W5; }
+    return best;
+  }
+  function update5() {
+    const S = rec.samples, n = S.length; if (n < W5) return;
+    if (rec.b5 == null && n > W5) rec.b5 = best5Of(S.slice(0, -1)); // sortie reprise après rechargement
+    let a = 0; for (let i = n - W5; i < n; i++) a += S[i].pw ?? 0;
+    rec.c5 = a / W5; if (rec.b5 == null || rec.c5 > rec.b5) rec.b5 = rec.c5;
+  }
+  const live5 = () => (rec && !rec.closed && rec.samples.length >= W5 && rec.b5 != null ? Math.round(rec.b5) : null);
+  function render5() {
+    const b = live5(), n = rec && !rec.closed ? rec.samples.length : 0;
+    $('eB5').innerHTML = b == null ? '–' : `${b}<small>W</small>`; $('cB5').textContent = b == null ? '–' : b;
+    $('eB5Hint').textContent = b == null ? (n ? `dans ${fmt(W5 - n)} de pédalage` : 'après 5 min de pédalage') : `5 dernières min : ${Math.round(rec.c5)} W`;
   }
   function renderExport(r) {
     const show = !!(rec && rec.samples.length >= 60 && !r.running && !(sess && sess.state === 'paused'));
@@ -1301,18 +1338,32 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     $('xSum').textContent = [rec.name, fmt(sum.moving), sum.hasDist ? `${nf(sum.dist / 1000, 1)} km` : '', sum.avgPw != null ? `${Math.round(sum.avgPw)} W moy.` : ''].filter(Boolean).join(' · ');
   }
   // ---------- Terminer ma séance → résumé
-  $('endBtn').addEventListener('click', () => { $('endConfirm').hidden = false; $('endYes').focus(); $('endConfirm').scrollIntoView({ block: 'nearest' }); });
-  $('endNo').addEventListener('click', () => { $('endConfirm').hidden = true; });
-  $('endYes').addEventListener('click', () => {
-    $('endConfirm').hidden = true;
-    if (rec) { rec.closed = true; rec.endedByMe = true; saveRec(); }
-    if (trainer && trainer.connected && trainer.canErg) trainer.setTarget(lowW()); // résistance légère pour la récup
-    if (room) Net.remove(riderPath()).catch(() => {});
-    showSummary();
-  });
+  const canEndMine = () => !!(sess && rec && !rec.closed && rec.samples.length && (sess.state === 'running' || sess.state === 'paused') && !meEnded());
+  function askEnd() {
+    if (!canEndMine()) return;
+    const ok = rec.samples.length >= 60; $('endYesFit').hidden = !ok; $('endFitNote').hidden = ok;
+    $('endConfirm').showModal(); (ok ? $('endYesFit') : $('endYes')).focus();
+  }
+  $('endBtn').addEventListener('click', askEnd); $('endTop').addEventListener('click', askEnd);
+  $('endNo').addEventListener('click', () => $('endConfirm').close());
+  function endMine(fit) {
+    $('endConfirm').close(); if (!canEndMine()) return;
+    endedRide = String(sess.ride || sess.startAt);
+    rec.closed = true; rec.endedByMe = true; saveRec();
+    if (trainer && trainer.connected && trainer.canErg) { trainer.setTarget(lowW()); lastTarget = lowW(); } // résistance légère pour la récup
+    if (room) { // l'hôte garde ton bilan pour son écran de fin ; tu disparais de la carte et du classement
+      const s = Fit.summary(rec.samples), b = best5Of(rec.samples);
+      Net.set(riderPath(), { name: me.name, mode, ftp: mode === 'erg' ? effFtp() : null, status: 'ended', power: null, sum: { s: s.moving, w: s.avgPw != null ? Math.round(s.avgPw) : null, d: s.hasDist ? Math.round(s.dist) : null, b: b != null ? Math.round(b) : null }, t: Net.TS }).catch(() => {});
+    }
+    showSummary(); if (fit) downloadFit();
+  }
+  $('endYes').addEventListener('click', () => endMine(false));
+  $('endYesFit').addEventListener('click', () => endMine(true));
+  setInterval(() => { $('endTop').hidden = !canEndMine() || $('sRide').hidden; }, 1000);
   $('xSumBtn').addEventListener('click', () => showSummary());
   $('sumBack').addEventListener('click', () => {
     if (rec && rec.endedByMe) { rec.closed = false; delete rec.endedByMe; saveRec(); } // la sortie reprend dans le même fichier
+    endedRide = null;
     lastTarget = null; lastSlope = null; show('sRide');
   });
   $('sumLeave').addEventListener('click', () => $('leave').click());
@@ -1324,14 +1375,16 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
   function checkEnd() {
     if (!(sess && sess.state === 'done')) { endSum = null; return; }
     if (!rec || !rec.samples.length) return; // rien roulé dans cette sortie
-    if (!endSum) { const s = Fit.summary(rec.samples); endSum = { s: s.moving, w: s.avgPw != null ? Math.round(s.avgPw) : null, d: s.hasDist ? Math.round(s.dist) : null }; }
+    if (!endSum) { const s = Fit.summary(rec.samples); const b = best5Of(rec.samples); endSum = { s: s.moving, w: s.avgPw != null ? Math.round(s.avgPw) : null, d: s.hasDist ? Math.round(s.dist) : null, b: b != null ? Math.round(b) : null }; }
     const k = String(sess.ride || sess.startAt);
-    if (store.get('endShown') !== k) { store.set('endShown', k); autoSum = true; showSummary(); }
+    let seen = null; try { seen = sessionStorage.getItem('vs.endShown'); } catch (e) { /* stockage indisponible */ }
+    if (seen !== k) { try { sessionStorage.setItem('vs.endShown', k); } catch (e) { /* ignoré */ } autoSum = true; showSummary(); }
   }
   // l'hôte relance une séance pendant qu'on regarde le résumé : retour à la séance
   setInterval(() => {
-    if (!autoSum || $('sSummary').hidden) { autoSum = autoSum && !$('sSummary').hidden; return; }
-    if (sess && sess.state === 'running') { autoSum = false; lastTarget = null; lastSlope = null; show('sRide'); }
+    if ($('sSummary').hidden) { autoSum = false; return; }
+    const newRide = endedRide != null && sess && String(sess.ride || sess.startAt) !== endedRide; // l'hôte a lancé une nouvelle sortie
+    if ((autoSum || newRide) && sess && sess.state === 'running') { autoSum = false; endedRide = null; lastTarget = null; lastSlope = null; show('sRide'); }
   }, 1000);
   $('sumFit').addEventListener('click', () => $('xFit').click());
 
@@ -1359,6 +1412,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
       tile('Durée', fmt(sum.moving)),
       sum.hasDist ? tile('Distance', nf(sum.dist / 1000, 1), 'km') : '',
       tile('Watts moyens', r0(sum.avgPw), 'W'),
+      tile('Meilleur 5 min', r0(best5Of(S)), 'W', 'Meilleur 5 min|Ta meilleure moyenne de watts sur 5 minutes de pédalage pendant la sortie. Il faut au moins 5 minutes pour la calculer.'),
       tile('Puissance normalisée', r0(st.np), 'W', 'Puissance normalisée|Tient compte des variations : un effort en dents de scie fatigue plus que la même moyenne roulée régulièrement.'),
       st.tss != null ? tile('TSS', r0(st.tss), '', 'TSS|Charge d’entraînement : 100 = une heure à ta FTP.') : '',
     ].join('');
@@ -1386,24 +1440,26 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
     show('sSummary');
   }
 
-  $('xFit').addEventListener('click', () => {
+  $('xFit').addEventListener('click', downloadFit);
+  function downloadFit() {
+    if (!rec || rec.samples.length < 60) return;
     const d = new Date(rec.samples[0].t), p = (n) => String(n).padStart(2, '0');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([Fit.encode({ samples: rec.samples })], { type: 'application/octet-stream' }));
     a.download = `velo-salon-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.fit`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  });
+  }
 
   // ---------- Envoi à l'hôte (1 fois par seconde)
   setInterval(() => {
     if (!room || $('sRide').hidden) return;
     const r = render() || {};
-    trackTraining(r); recordSample(r); renderExport(r); checkEnd();
+    trackTraining(r); recordSample(r); render5(); renderExport(r); checkEnd();
     Net.set(riderPath(), {
       name: me.name, mode, ftp: mode === 'erg' ? effFtp() : null, erg: mode === 'erg' ? ergEff() && !noControl : null,
       power: r.pw ?? null, cad: r.cad ?? null, target: r.target ?? null, hr: r.hr ?? null,
       dist: Math.round(myDist * 10) / 10, spd: Math.round(mySpeed * 10) / 10,
-      status: r.st, sum: endSum, t: Net.TS,
+      status: r.st, sum: endSum, b5: live5(), t: Net.TS,
     }).catch(() => {});
   }, 1000);
   setInterval(render, 200);

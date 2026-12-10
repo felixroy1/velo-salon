@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205j">
-<script src="theme.js?v=20261205j"></script>
+<link rel="stylesheet" href="style.css?v=20261210b">
+<script src="theme.js?v=20261210b"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { max-width: 1600px; margin: 0 auto; display: grid; gap: 14px; }
@@ -78,10 +78,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205j"></script>
-<script src="ui.js?v=20261205j"></script>
-<script src="net.js?v=20261205j"></script>
-<script src="tips.js?v=20261205j"></script>
+<script src="config.js?v=20261210b"></script>
+<script src="ui.js?v=20261210b"></script>
+<script src="net.js?v=20261210b"></script>
+<script src="tips.js?v=20261210b"></script>
 <script>
 (function () {
   'use strict';
@@ -157,7 +157,8 @@
     $('grid').innerHTML = list.map((r) => {
       const ok = fresh(r) && r.status === 'ok';
       let st, cls;
-      if (!fresh(r)) { st = 'Signal perdu'; cls = 'bad'; }
+      if (r.status === 'ended') { st = 'A terminé sa séance'; cls = ''; }
+      else if (!fresh(r)) { st = 'Signal perdu'; cls = 'bad'; }
       else if (r.status === 'ok') { st = 'Données reçues'; cls = 'ok'; }
       else if (r.status === 'nodata') { st = 'Connecté, pas de données'; cls = 'warn'; }
       else if (r.status === 'lost') { st = 'Home trainer déconnecté'; cls = 'bad'; }
@@ -178,7 +179,7 @@
       return `<div class="card${ok ? '' : ' off'}" style="--sc:${sc}">
         <div class="head"><span class="name">${escapeHtml(r.name)}</span><span class="chip">${r.erg === false ? 'Libre' : 'ERG'}</span></div>
         <div class="w">${val(r, ok)}</div>
-        <div class="meta"><span>${ok && r.cad != null ? r.cad + ' rpm' : '– rpm'}</span>${fresh(r) && r.hr ? `<span class="hr">♥ ${r.hr} bpm</span>` : ''}${extra}${r.mode === 'erg' && r.ftp ? `<span>FTP ${r.ftp} W${unit === 'pct' && ok && r.power != null ? ` · ${r.power} W` : ''}</span>` : ''}</div>
+        <div class="meta"><span>${ok && r.cad != null ? r.cad + ' rpm' : '– rpm'}</span>${fresh(r) && r.hr ? `<span class="hr">♥ ${r.hr} bpm</span>` : ''}${extra}${r.b5 != null ? `<span title="Meilleur 5 min|Meilleure moyenne de watts sur 5 minutes depuis le début de la sortie.">Meilleur 5 min ${unit === 'pct' && r.ftp ? Math.round((r.b5 / r.ftp) * 100) + ' %' : r.b5 + ' W'}</span>` : ''}${r.mode === 'erg' && r.ftp ? `<span>FTP ${r.ftp} W${unit === 'pct' && ok && r.power != null ? ` · ${r.power} W` : ''}</span>` : ''}</div>
         <span class="st ${cls}">● ${st}</span>
       </div>`;
     }).join('');

@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205j">
-<script src="theme.js?v=20261205j"></script>
+<link rel="stylesheet" href="style.css?v=20261210b">
+<script src="theme.js?v=20261210b"></script>
 <link rel="icon" href="logo-marine.png">
 <style>
 .app { display: flex; flex-direction: column; gap: 14px; min-height: 100%; max-width: 1600px; margin: 0 auto; }
@@ -327,12 +327,12 @@ Verrouillé pendant la séance.">Mode</span>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=20261205j"></script>
-<script src="workout.js?v=20261205j"></script>
-<script src="ui.js?v=20261205j"></script>
-<script src="net.js?v=20261205j"></script>
-<script src="tips.js?v=20261205j"></script>
-<script src="map.js?v=20261205j"></script>
+<script src="config.js?v=20261210b"></script>
+<script src="workout.js?v=20261210b"></script>
+<script src="ui.js?v=20261210b"></script>
+<script src="net.js?v=20261210b"></script>
+<script src="tips.js?v=20261210b"></script>
+<script src="map.js?v=20261210b"></script>
 <script>
 (function () {
   'use strict';
@@ -799,7 +799,7 @@ Verrouillé pendant la séance.">Mode</span>
     $('dnName').textContent = W.free ? 'Sortie libre' : W.name;
     $('dnStats').innerHTML = st('Durée totale', fmt(t)) + st('Athlètes', list.length || Object.keys(riders || {}).length) + (!W.free ? st('Intervalles', W.segments.length) : '');
     $('dnTable').innerHTML = !list.length ? '<p class="hint">En attente du bilan des athlètes…</p>'
-      : `<table><thead><tr><th>#</th><th>Athlète</th><th>Durée</th><th>Watts moy.</th>${dist ? '<th>Distance</th>' : ''}</tr></thead><tbody>${list.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.name || '?')}</td><td>${fmt(r.sum.s)}</td><td>${r.sum.w != null ? r.sum.w + ' W' : '–'}</td>${dist ? `<td>${r.sum.d != null ? (r.sum.d / 1000).toFixed(1).replace('.', ',') + ' km' : '–'}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+      : `<table><thead><tr><th>#</th><th>Athlète</th><th>Durée</th><th>Watts moy.</th><th>Meilleur 5 min</th>${dist ? '<th>Distance</th>' : ''}</tr></thead><tbody>${list.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.name || '?')}</td><td>${fmt(r.sum.s)}</td><td>${r.sum.w != null ? r.sum.w + ' W' : '–'}</td><td>${r.sum.b != null ? r.sum.b + ' W' : '–'}</td>${dist ? `<td>${r.sum.d != null ? (r.sum.d / 1000).toFixed(1).replace('.', ',') + ' km' : '–'}</td>` : ''}</tr>`).join('')}</tbody></table>`;
   }
   function checkDone() {
     if (sess.state !== 'done' || !W) { if ($('doneDlg').open) $('doneDlg').close(); return; }
