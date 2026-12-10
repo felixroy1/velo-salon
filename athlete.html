@@ -1288,7 +1288,7 @@ form.panel, .panel.ftpbox { padding: 22px; gap: 16px; }
       if (e) { elevChart.draw(courseId(), posD); $('cElevTxt').textContent = `${Math.round(e.alt)} m · ${e.grade >= 0.05 ? '+' : e.grade <= -0.05 ? '−' : ''}${nf(Math.abs(e.grade), 1)} %`; }
       const wOf = (r) => (r.isMe ? o.pw : r.watts) || 0;
       const order = group ? list.slice().sort((a, b) => wOf(b) - wOf(a)) : list.slice().sort((a, b) => b.dist - a.dist); const k = order.findIndex((r) => r.isMe);
-      const from = Math.max(0, k - 5), to = Math.min(order.length, k + 6);
+      const from = 0, to = order.length; // tout le groupe ; la colonne défile s'il est trop long
       document.querySelector('#courseView .c-rank-h b').textContent = group ? 'GROUPE · WATTS' : 'CLASSEMENT';
       $('cRankTxt').textContent = group ? `${order.length} coureur${order.length > 1 ? 's' : ''}` : `${k + 1} / ${order.length}`;
       $('cRows').innerHTML = order.slice(from, to).map((r, j) => `<div class="rk${r.isMe ? ' me' : ''}"><span class="p">${from + j + 1}</span><span class="av" style="background:${r.isMe ? '#1d6abf' : r.color}">${escapeHtml(Course.initials(r.name))}</span><span class="nm">${escapeHtml(r.isMe ? r.name + ' (toi)' : r.name)}</span><span class="v">${r.isMe ? (o.pw ?? '–') : (r.watts ?? '–')}</span><span class="v">${nf(r.speed || 0, 1)}</span></div>`).join('');
